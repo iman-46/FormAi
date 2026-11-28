@@ -213,14 +213,14 @@ export default function ChatPage() {
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2">
+      <form onSubmit={handleSubmit} className="flex gap-2 pb-1">
         <input
           type="text"
           value={input}
           disabled={sending}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about deadlines, fees, eligibility..."
-          className="flex-1 min-w-0 min-h-[44px] px-3.5 sm:px-4 py-2.5 text-sm rounded-xl input-luxe"
+          className="flex-1 min-w-0 min-h-[44px] px-3.5 sm:px-4 py-2.5 text-sm rounded-xl input-luxe scroll-mb-24"
         />
         <button
           type="submit"

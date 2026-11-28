@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BrandMark } from '../components/common/BrandMark';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import heroDocumentWorkspace from '../assets/images/hero_document_workspace_1795796325315.jpg';
 import featureHybridArchitecture from '../assets/images/feature_hybrid_architecture_1795796325207.jpg';
 
@@ -59,7 +60,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-x-hidden">
       {/* 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 safe-pt border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-8">
           <Link
             to="/"
@@ -97,6 +98,7 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" compact />
             <button
               type="button"
               onClick={toggleTheme}
@@ -152,6 +154,7 @@ export default function LandingPage() {
                   <Play className="w-4 h-4 text-[var(--accent-gold-ink)]" />
                   Launch Interactive Demo
                 </button>
+                <PWAInstallButton variant="hero" />
               </div>
 
               <div className="mt-6 sm:mt-8 pt-5 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
@@ -512,7 +515,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-[var(--border-hairline)] py-7 px-4 sm:px-6 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+      <footer className="border-t border-[var(--border-hairline)] py-7 px-4 sm:px-6 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--text-muted)] safe-pb">
         <div className="flex items-center gap-2">
           <BrandMark className="w-4 h-4" />
           <span>FormWise AI — #BuildHybridAI 2026</span>

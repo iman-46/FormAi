@@ -20,6 +20,7 @@ import {
 import {
   upsertUserProfile,
   fetchUserPreferences,
+  subscribeUserPreferences,
   saveUserPreferences,
   subscribeUserDocuments,
   saveWorkspaceDocument,
@@ -40,6 +41,19 @@ import {
   createDemoAddendumRecord,
   createDemoDocumentRecord,
 } from '../services/demoData';
+import {
+  enqueueOfflineMutation,
+  flushOfflineQueue,
+  isLikelyOfflineOrNetworkError,
+  loadOfflineQueue,
+  markFailedAsPending,
+  removeOfflineMutation,
+  type OfflineMutationPayload,
+  type QueuedMutation,
+} from '../services/offlineQueue';
+import { getIsOnline, useOnlineStatus } from '../platform/network';
+import { subscribeAppResume } from '../platform/appLifecycle';
+import { platformStorage } from '../platform/storage';
 import type {
   AIStatusState,
   ActionTask,
@@ -53,7 +67,6 @@ import type {
   RemoteConfigSettings,
   RequirementItem,
   RequirementStatus,
-  SupportedLanguage,
   ThemeMode,
   UserPreferences,
   WorkspaceDocument,
@@ -70,6 +83,11 @@ interface AppContextValue {
   user: User | null;
   authLoading: boolean;
   canSyncFirestore: boolean;
+  isOnline: boolean;
+  syncQueue: QueuedMutation[];
+  isSyncingQueue: boolean;
+  retrySyncQueue: () => Promise<void>;
+  dismissSyncQueueItem: (mutationId: string) => void;
   preferences: UserPreferences;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   theme: ThemeMode;
@@ -140,11 +158,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [firestoreSyncError, setFirestoreSyncError] = useState<string | null>(null);
 
+  const isOnline = useOnlineStatus();
+  const [syncQueue, setSyncQueue] = useState<QueuedMutation[]>([]);
+  const [isSyncingQueue, setIsSyncingQueue] = useState(false);
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem(LOCAL_THEME_KEY);
-      if (saved === 'dark' || saved === 'light') return saved;
-    }
+    const saved = platformStorage.getItem(LOCAL_THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
     return 'light';
   });
 
@@ -161,6 +181,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [appCheckState, setAppCheckState] = useState<AppCheckState>({
     initialized: false,
     mode: 'unconfigured',
+    provider: 'none',
     debugEnabled: false,
   });
 
@@ -191,7 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const canSyncFirestore = Boolean(user && user.emailVerified && preferences.autoSaveToFirestore);
 
-  // Sync HTML .dark class cleanly
+  // Sync HTML .dark class and Android/PWA theme-color meta tag
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -199,17 +220,108 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem(LOCAL_THEME_KEY, theme);
+    platformStorage.setItem(LOCAL_THEME_KEY, theme);
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#0C1714' : '#123C35');
+    }
   }, [theme]);
 
   // Subscribe to App Check & fetch Remote Config on boot
   useEffect(() => {
     const unsubAppCheck = subscribeAppCheckState(setAppCheckState);
-    void fetchRemoteConfigSettings().then((rc) => {
-      setRemoteConfig(rc);
-    });
+    if (getIsOnline()) {
+      void fetchRemoteConfigSettings().then((rc) => {
+        setRemoteConfig(rc);
+      });
+    }
     return unsubAppCheck;
   }, []);
+
+  // Execute queued mutations safely against Firestore
+  const runQueuedPayload = useCallback(
+    async (userId: string, payload: OfflineMutationPayload) => {
+      switch (payload.type) {
+        case 'toggle_task':
+          await fsToggleTask(userId, payload.docId, payload.taskId, payload.completed);
+          break;
+        case 'save_task':
+          await saveActionTask(userId, payload.task);
+          break;
+        case 'delete_task':
+          await fsDeleteTask(userId, payload.docId, payload.taskId);
+          break;
+        case 'save_requirement':
+          await saveRequirementItem(userId, payload.item);
+          break;
+        case 'mark_deadline_added':
+          await saveDeadlineEvent(userId, payload.item);
+          break;
+        case 'save_preferences':
+          await saveUserPreferences(payload.preferences);
+          break;
+      }
+    },
+    []
+  );
+
+  const flushSyncQueueForUser = useCallback(
+    async (userId: string) => {
+      if (!getIsOnline()) return;
+      const existing = loadOfflineQueue(userId);
+      if (existing.every((item) => item.status === 'failed')) {
+        setSyncQueue(existing);
+        return;
+      }
+
+      setIsSyncingQueue(true);
+      try {
+        const remaining = await flushOfflineQueue(userId, (payload) =>
+          runQueuedPayload(userId, payload)
+        );
+        setSyncQueue(remaining);
+      } finally {
+        setIsSyncingQueue(false);
+      }
+    },
+    [runQueuedPayload]
+  );
+
+  const retrySyncQueue = useCallback(async () => {
+    if (!user || !user.emailVerified) return;
+    const reset = markFailedAsPending(user.uid);
+    setSyncQueue(reset);
+    await flushSyncQueueForUser(user.uid);
+  }, [flushSyncQueueForUser, user]);
+
+  const dismissSyncQueueItem = useCallback(
+    (mutationId: string) => {
+      if (!user) return;
+      const next = removeOfflineMutation(user.uid, mutationId);
+      setSyncQueue(next);
+    },
+    [user]
+  );
+
+  // Flush queued writes automatically when connectivity returns or PWA resumes
+  useEffect(() => {
+    if (!user || !user.emailVerified) return;
+    setSyncQueue(loadOfflineQueue(user.uid));
+
+    if (isOnline) {
+      void flushSyncQueueForUser(user.uid);
+    }
+
+    const unsubResume = subscribeAppResume(() => {
+      if (getIsOnline()) {
+        void flushSyncQueueForUser(user.uid);
+        void fetchRemoteConfigSettings().then((rc) => setRemoteConfig(rc));
+      }
+    }, 8000);
+
+    return unsubResume;
+  }, [flushSyncQueueForUser, isOnline, user]);
 
   // Auth subscription & profile/preferences hydration
   useEffect(() => {
@@ -226,23 +338,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setChatsByDoc({});
         setAiLogs([]);
         setComparisons([]);
+        setSyncQueue([]);
         setFirestoreSyncError(null);
         return;
       }
 
+      setSyncQueue(loadOfflineQueue(nextUser.uid));
+
       if (nextUser.emailVerified) {
         try {
-          await upsertUserProfile({
-            userId: nextUser.uid,
-            email: nextUser.email || 'user@formwise.local',
-            displayName: nextUser.displayName || nextUser.email?.split('@')[0] || 'FormWise User',
-            photoURL: nextUser.photoURL || undefined,
-          });
+          if (getIsOnline()) {
+            await upsertUserProfile({
+              userId: nextUser.uid,
+              email: nextUser.email || 'user@formwise.local',
+              displayName: nextUser.displayName || nextUser.email?.split('@')[0] || 'FormWise User',
+              photoURL: nextUser.photoURL || undefined,
+            });
+          }
           const savedPrefs = await fetchUserPreferences(nextUser.uid);
           if (savedPrefs) {
             setPreferences(savedPrefs);
             setTheme(savedPrefs.theme);
-          } else {
+          } else if (getIsOnline()) {
             const initialPrefs: UserPreferences = {
               userId: nextUser.uid,
               theme,
@@ -256,7 +373,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           setFirestoreSyncError(null);
         } catch (err) {
-          setFirestoreSyncError(err instanceof Error ? err.message : 'Unable to sync profile.');
+          if (!isLikelyOfflineOrNetworkError(err)) {
+            setFirestoreSyncError(err instanceof Error ? err.message : 'Unable to sync profile.');
+          }
         }
       } else {
         setPreferences((prev) => ({ ...prev, userId: nextUser.uid }));
@@ -266,9 +385,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Subscribe to Firestore top-level collections when verified & signed in
+  // Subscribe to Firestore top-level collections & preferences in real time across devices
   useEffect(() => {
     if (!user || !user.emailVerified) return;
+
+    const unsubPrefs = subscribeUserPreferences(
+      user.uid,
+      (remotePrefs) => {
+        if (remotePrefs) {
+          setPreferences(remotePrefs);
+          setTheme(remotePrefs.theme);
+        }
+      },
+      (err) => {
+        if (!isLikelyOfflineOrNetworkError(err)) {
+          setFirestoreSyncError(err.message);
+        }
+      }
+    );
 
     const unsubDocs = subscribeUserDocuments(
       user.uid,
@@ -280,22 +414,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         setFirestoreSyncError(null);
       },
-      (err) => setFirestoreSyncError(err.message)
+      (err) => {
+        if (!isLikelyOfflineOrNetworkError(err)) {
+          setFirestoreSyncError(err.message);
+        }
+      }
     );
 
     const unsubLogs = subscribeAiLogs(
       user.uid,
       (logs) => setAiLogs(logs),
-      (err) => setFirestoreSyncError(err.message)
+      (err) => {
+        if (!isLikelyOfflineOrNetworkError(err)) {
+          setFirestoreSyncError(err.message);
+        }
+      }
     );
 
     const unsubComparisons = subscribeComparisons(
       user.uid,
       (items) => setComparisons(items),
-      (err) => setFirestoreSyncError(err.message)
+      (err) => {
+        if (!isLikelyOfflineOrNetworkError(err)) {
+          setFirestoreSyncError(err.message);
+        }
+      }
     );
 
     return () => {
+      unsubPrefs();
       unsubDocs();
       unsubLogs();
       unsubComparisons();
@@ -345,6 +492,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deadlines = activeDocId ? allDeadlinesByDoc[activeDocId] ?? [] : [];
   const chatMessages = activeDocId ? chatsByDoc[activeDocId] ?? [] : [];
 
+  const queueMutation = useCallback(
+    (userId: string, label: string, payload: OfflineMutationPayload) => {
+      const next = enqueueOfflineMutation(userId, label, payload);
+      setSyncQueue(next);
+    },
+    []
+  );
+
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
       const next: UserPreferences = {
@@ -357,10 +512,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTheme(patch.theme);
       }
       if (user && user.emailVerified) {
-        await saveUserPreferences(next);
+        const payload: OfflineMutationPayload = {
+          type: 'save_preferences',
+          preferences: next,
+        };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, 'Update workspace preferences', payload);
+          return;
+        }
+        try {
+          await saveUserPreferences(next);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, 'Update workspace preferences', payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [preferences, user]
+    [preferences, queueMutation, user]
   );
 
   const toggleTheme = useCallback(() => {
@@ -488,10 +659,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [task.docId]: [...(prev[task.docId] ?? []), task],
       }));
       if (canSyncFirestore && user) {
-        await saveActionTask(user.uid, task);
+        const payload: OfflineMutationPayload = { type: 'save_task', task };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, `Add task "${task.title.slice(0, 32)}"`, payload);
+          return;
+        }
+        try {
+          await saveActionTask(user.uid, task);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, `Add task "${task.title.slice(0, 32)}"`, payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const updateTask = useCallback(
@@ -501,10 +685,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [task.docId]: (prev[task.docId] ?? []).map((t) => (t.id === task.id ? task : t)),
       }));
       if (canSyncFirestore && user) {
-        await saveActionTask(user.uid, task);
+        const payload: OfflineMutationPayload = { type: 'save_task', task };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, `Update task "${task.title.slice(0, 32)}"`, payload);
+          return;
+        }
+        try {
+          await saveActionTask(user.uid, task);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, `Update task "${task.title.slice(0, 32)}"`, payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const toggleTaskCompletion = useCallback(
@@ -514,10 +711,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [docId]: (prev[docId] ?? []).map((t) => (t.id === taskId ? { ...t, completed } : t)),
       }));
       if (canSyncFirestore && user) {
-        await fsToggleTask(user.uid, docId, taskId, completed);
+        const payload: OfflineMutationPayload = {
+          type: 'toggle_task',
+          docId,
+          taskId,
+          completed,
+        };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, completed ? 'Mark task completed' : 'Reopen task', payload);
+          return;
+        }
+        try {
+          await fsToggleTask(user.uid, docId, taskId, completed);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, completed ? 'Mark task completed' : 'Reopen task', payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const removeTask = useCallback(
@@ -527,10 +742,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [docId]: (prev[docId] ?? []).filter((t) => t.id !== taskId),
       }));
       if (canSyncFirestore && user) {
-        await fsDeleteTask(user.uid, docId, taskId);
+        const payload: OfflineMutationPayload = { type: 'delete_task', docId, taskId };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, 'Remove task', payload);
+          return;
+        }
+        try {
+          await fsDeleteTask(user.uid, docId, taskId);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, 'Remove task', payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const replaceRequirements = useCallback(
@@ -559,10 +787,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }),
       }));
       if (canSyncFirestore && user && target) {
-        await saveRequirementItem(user.uid, target);
+        const payload: OfflineMutationPayload = { type: 'save_requirement', item: target };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, `Checklist: ${target.name.slice(0, 28)}`, payload);
+          return;
+        }
+        try {
+          await saveRequirementItem(user.uid, target);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, `Checklist: ${target.name.slice(0, 28)}`, payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const replaceDeadlines = useCallback(
@@ -591,10 +832,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }),
       }));
       if (canSyncFirestore && user && target) {
-        await saveDeadlineEvent(user.uid, target);
+        const payload: OfflineMutationPayload = { type: 'mark_deadline_added', item: target };
+        if (!getIsOnline()) {
+          queueMutation(user.uid, `Deadline flagged: ${target.title.slice(0, 26)}`, payload);
+          return;
+        }
+        try {
+          await saveDeadlineEvent(user.uid, target);
+        } catch (err) {
+          if (isLikelyOfflineOrNetworkError(err)) {
+            queueMutation(user.uid, `Deadline flagged: ${target.title.slice(0, 26)}`, payload);
+          } else {
+            throw err;
+          }
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, queueMutation, user]
   );
 
   const appendChatMessage = useCallback(
@@ -658,8 +912,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
 
       setAiLogs((prev) => [logItem, ...prev].slice(0, 100));
-      if (canSyncFirestore && user) {
-        await saveAiActivityLog(user.uid, logItem);
+      if (canSyncFirestore && user && getIsOnline()) {
+        try {
+          await saveAiActivityLog(user.uid, logItem);
+        } catch {
+          // Non-fatal if connectivity drops right after AI response
+        }
       }
     },
     [canSyncFirestore, remoteConfig.cloudModelId, user]
@@ -708,6 +966,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         authLoading,
         canSyncFirestore,
+        isOnline,
+        syncQueue,
+        isSyncingQueue,
+        retrySyncQueue,
+        dismissSyncQueueItem,
         preferences,
         updatePreferences,
         theme,

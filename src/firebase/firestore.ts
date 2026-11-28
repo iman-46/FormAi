@@ -1,5 +1,8 @@
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   doc,
   collection,
   getDoc,
@@ -15,6 +18,7 @@ import {
   serverTimestamp,
   onSnapshot,
   writeBatch,
+  type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { firebaseApp, typedFirebaseConfig } from './config';
@@ -32,10 +36,25 @@ import type {
   DocumentComparison,
 } from '../types';
 
-export const db = getFirestore(
-  firebaseApp,
-  typedFirebaseConfig.firestoreDatabaseId || '(default)'
-);
+const firestoreDatabaseId = typedFirebaseConfig.firestoreDatabaseId || '(default)';
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      firebaseApp,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(firebaseApp, firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 
 export enum OperationType {
   CREATE = 'create',
@@ -90,12 +109,14 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return false;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
       return false;
     }
     return true;
@@ -152,6 +173,32 @@ export async function fetchUserPreferences(userId: string): Promise<UserPreferen
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
+}
+
+export function subscribeUserPreferences(
+  userId: string,
+  onData: (prefs: UserPreferences | null) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `users/${userId}/preferences/settings`;
+  const ref = doc(db, 'users', userId, 'preferences', 'settings');
+  return onSnapshot(
+    ref,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onData(null);
+        return;
+      }
+      onData(snapshot.data() as UserPreferences);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
 }
 
 export async function saveUserPreferences(prefs: Omit<UserPreferences, 'updatedAt'>): Promise<void> {

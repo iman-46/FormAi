@@ -8,9 +8,18 @@ import {
   KeyRound,
   CheckCircle2,
   Sliders,
+  Smartphone,
+  Wifi,
+  WifiOff,
+  CloudUpload,
+  AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { updateUserDisplayName, resetUserPassword } from '../firebase/auth';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
+import { usePWAInstall, usePWAUpdate } from '../platform/pwa';
+import { getPlatformRuntime } from '../platform/capabilities';
 import type { HybridInferenceMode, SupportedLanguage } from '../types';
 
 export default function SettingsPage() {
@@ -26,11 +35,27 @@ export default function SettingsPage() {
     cloudConsentGranted,
     grantCloudConsent,
     revokeCloudConsent,
+    isOnline,
+    syncQueue,
+    isSyncingQueue,
+    retrySyncQueue,
+    dismissSyncQueueItem,
   } = useApp();
+
+  const { isInstalled } = usePWAInstall();
+  const {
+    needRefresh,
+    checking: checkingUpdate,
+    updating: applyingUpdate,
+    checkForUpdates,
+    applyUpdate,
+  } = usePWAUpdate();
+  const runtime = getPlatformRuntime();
 
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [refreshingRc, setRefreshingRc] = useState(false);
+  const [updateCheckStatus, setUpdateCheckStatus] = useState<string | null>(null);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +78,17 @@ export default function SettingsPage() {
     setRefreshingRc(false);
     setSavedNotice('Firebase Remote Config parameters refreshed.');
     setTimeout(() => setSavedNotice(null), 3000);
+  };
+
+  const handleCheckUpdates = async () => {
+    const status = await checkForUpdates();
+    if (status === 'update-found') {
+      setUpdateCheckStatus('A new version of FormWise AI is ready to install.');
+    } else if (status === 'up-to-date') {
+      setUpdateCheckStatus('You are running the latest deployed version.');
+    } else {
+      setUpdateCheckStatus('Update check is only active when service worker is registered.');
+    }
   };
 
   return (
@@ -219,6 +255,139 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* PWA App Installation, Updates & Offline Sync */}
+      <section className="rounded-2xl surface-sheet p-5 sm:p-7 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+          <div className="flex items-center gap-2">
+            <Smartphone className="w-4 h-4 text-[var(--accent-gold-ink)]" />
+            <h2 className="font-display text-base font-bold">
+              App Installation, Updates &amp; Offline Sync
+            </h2>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-mono ${
+              isOnline
+                ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
+                : 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
+            }`}
+          >
+            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+            {isOnline ? 'ONLINE' : 'OFFLINE'}
+          </span>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4 text-xs">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-2.5">
+            <p className="font-semibold text-[var(--text-primary)]">Device Runtime &amp; Install</p>
+            <p className="text-[var(--text-muted)] leading-relaxed">
+              Mode:{' '}
+              <span className="font-mono text-[var(--text-primary)]">
+                {isInstalled ? 'Installed App (Standalone)' : runtime}
+              </span>
+            </p>
+            {isInstalled ? (
+              <div className="inline-flex items-center gap-1.5 text-[var(--status-success-text)] font-medium">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Running as an installed FormWise AI app</span>
+              </div>
+            ) : (
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <PWAInstallButton variant="settings" />
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  Install on Android Chrome via “Install FormWise AI” or browser menu → Add to Home screen.
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-2.5">
+            <p className="font-semibold text-[var(--text-primary)]">Automatic App Updates</p>
+            <p className="text-[var(--text-muted)] leading-relaxed">
+              New deployments are detected safely in the background without discarding unsaved form edits.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={checkingUpdate || !isOnline}
+                onClick={() => void handleCheckUpdates()}
+                className="btn-secondary min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                {checkingUpdate ? 'Checking...' : 'Check for Updates'}
+              </button>
+              {needRefresh && (
+                <button
+                  type="button"
+                  disabled={applyingUpdate}
+                  onClick={() => void applyUpdate()}
+                  className="btn-primary min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${applyingUpdate ? 'animate-spin' : ''}`} />
+                  {applyingUpdate ? 'Updating...' : 'Update & Reload'}
+                </button>
+              )}
+            </div>
+            {updateCheckStatus && (
+              <p className="text-[11px] text-[var(--text-secondary)]">{updateCheckStatus}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CloudUpload className="w-4 h-4 text-[var(--accent-ink)]" />
+              <span className="font-semibold text-[var(--text-primary)]">
+                Offline Sync Queue ({syncQueue.length})
+              </span>
+            </div>
+            {syncQueue.length > 0 && (
+              <button
+                type="button"
+                disabled={!isOnline || isSyncingQueue}
+                onClick={() => void retrySyncQueue()}
+                className="btn-secondary min-h-[34px] px-3 py-1 rounded-lg text-[11px] font-medium disabled:opacity-50"
+              >
+                {isSyncingQueue ? 'Syncing...' : 'Sync Now'}
+              </button>
+            )}
+          </div>
+
+          {syncQueue.length === 0 ? (
+            <p className="text-[var(--text-muted)]">
+              All task, checklist, deadline, and preference updates are synchronized with Firebase.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--border-hairline)]">
+              {syncQueue.map((item) => (
+                <li key={item.id} className="py-2 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-[var(--text-primary)] truncate">
+                      {item.label}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                      {item.status === 'failed' ? (
+                        <AlertTriangle className="w-3 h-3 text-[var(--status-danger-text)] shrink-0" />
+                      ) : null}
+                      <span className="uppercase font-mono">{item.status}</span>
+                      {item.lastError ? `· ${item.lastError}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => dismissSyncQueueItem(item.id)}
+                    aria-label="Discard queued mutation"
+                    className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--status-danger-text)]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
       {/* Account Profile */}
       {user && (
         <section className="rounded-2xl surface-sheet p-5 sm:p-7 space-y-4">
@@ -284,6 +453,10 @@ export default function SettingsPage() {
               <dd className="font-mono truncate">{appCheckState.mode}</dd>
             </div>
             <div className="flex justify-between gap-3">
+              <dt className="text-[var(--text-muted)] shrink-0">Provider</dt>
+              <dd className="font-mono truncate">{appCheckState.provider}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
               <dt className="text-[var(--text-muted)] shrink-0">Debug Flag</dt>
               <dd className="font-mono truncate">{appCheckState.debugEnabled ? 'enabled' : 'disabled'}</dd>
             </div>
@@ -294,8 +467,13 @@ export default function SettingsPage() {
               </div>
             )}
           </dl>
+          {appCheckState.error && (
+            <div className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-2.5 text-[11px] text-[var(--status-danger-text)] break-words">
+              {appCheckState.error}
+            </div>
+          )}
           <p className="text-[11px] text-[var(--text-muted)] leading-relaxed pt-1 break-words">
-            In development, <span className="font-mono">self.FIREBASE_APPCHECK_DEBUG_TOKEN = true</span> logs a debug token in Chrome DevTools Console. Register that token under Firebase Console → App Check → Apps → Manage debug tokens, and set <span className="font-mono">VITE_FIREBASE_APPCHECK_SITE_KEY</span> for production reCAPTCHA v3.
+            Production uses <span className="font-mono">ReCaptchaEnterpriseProvider</span> with <span className="font-mono">VITE_FIREBASE_APPCHECK_SITE_KEY</span> (or <span className="font-mono">firebase-applet-config.json → recaptchaSiteKey</span>). Local Vite dev uses <span className="font-mono">self.FIREBASE_APPCHECK_DEBUG_TOKEN = true</span>.
           </p>
         </section>
 

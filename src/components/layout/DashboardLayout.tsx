@@ -24,6 +24,7 @@ import { useApp } from '../../contexts/AppContext';
 import { AIStatusBadge } from '../ai/AIStatusBadge';
 import { CloudConsentModal } from '../ai/CloudConsentModal';
 import { BrandMark } from '../common/BrandMark';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { resendVerificationEmail } from '../../firebase/auth';
 import avatarDemoUser from '../../assets/images/avatar_demo_user_1795796326117.jpg';
 
@@ -56,7 +57,8 @@ const NAV_GROUPS = [
 ] as const;
 
 const MOBILE_TAB_ITEMS = [
-  { to: '/dashboard', label: 'Overview', Icon: LayoutDashboard },
+  { to: '/dashboard', label: 'Home', Icon: LayoutDashboard },
+  { to: '/documents', label: 'Docs', Icon: FileText },
   { to: '/upload', label: 'Upload', Icon: Upload },
   { to: '/analysis', label: 'Analyze', Icon: Sparkles },
   { to: '/ask-ai', label: 'Ask AI', Icon: MessageSquareText },
@@ -113,7 +115,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[#F5F1E8] border-r border-[#D2AE75]/20 dark:border-[var(--border-hairline)]">
+    <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[#F5F1E8] border-r border-[#D2AE75]/20 dark:border-[var(--border-hairline)] safe-pt safe-pb">
       <div className="px-5 h-16 flex items-center justify-between border-b border-[#F5F1E8]/12 shrink-0">
         <Link
           to="/"
@@ -203,6 +205,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
+      <div className="px-4 pb-3 empty:hidden">
+        <PWAInstallButton variant="sidebar" />
+      </div>
+
       <div className="p-4 border-t border-[#F5F1E8]/12">
         {user ? (
           <div className="flex items-center gap-3">
@@ -269,38 +275,41 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar: static on mobile (keeps sticky height <= 15% cap with bottom tab bar), sticky on desktop */}
-        <header className="lg:sticky lg:top-0 z-30 h-14 lg:h-16 bg-[var(--bg-surface)]/95 backdrop-blur-sm border-b border-[var(--border-hairline)] px-4 sm:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
-              aria-label="Open navigation"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] min-w-0">
-              <span className="hidden sm:inline whitespace-nowrap">Workspace</span>
-              <span className="hidden sm:inline" aria-hidden="true">/</span>
-              <span className="font-display font-semibold text-sm text-[var(--text-primary)] truncate">
-                {currentPageTitle}
-              </span>
+        {/* Top bar: static on mobile (keeps sticky height compact with bottom tab bar), sticky on desktop */}
+        <header className="lg:sticky lg:top-0 z-30 safe-pt bg-[var(--bg-surface)]/95 backdrop-blur-sm border-b border-[var(--border-hairline)] px-4 sm:px-8">
+          <div className="h-14 lg:h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
+                aria-label="Open navigation"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] min-w-0">
+                <span className="hidden sm:inline whitespace-nowrap">Workspace</span>
+                <span className="hidden sm:inline" aria-hidden="true">/</span>
+                <span className="font-display font-semibold text-sm text-[var(--text-primary)] truncate">
+                  {currentPageTitle}
+                </span>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:block">
-              <AIStatusBadge compact />
+            <div className="flex items-center gap-2 shrink-0">
+              <PWAInstallButton variant="header" compact />
+              <div className="hidden sm:block">
+                <AIStatusBadge compact />
+              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
+              >
+                {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[var(--accent-gold)]" />}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[var(--accent-gold)]" />}
-            </button>
           </div>
         </header>
 
@@ -340,8 +349,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 px-4 py-5 sm:p-7 lg:p-9 pb-24 lg:pb-9 max-w-[1360px] w-full mx-auto">
-          {children}
+        <main className="flex-1 px-4 py-5 sm:p-7 lg:p-9 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-9 max-w-[1360px] w-full mx-auto">
+          <div key={location.pathname} className="animate-page-enter">
+            {children}
+          </div>
         </main>
 
         <footer className="hidden lg:flex border-t border-[var(--border-hairline)] px-8 py-4 text-[11px] text-[var(--text-muted)] items-center justify-between gap-3">
@@ -352,25 +363,35 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar (56px height, <9% viewport) */}
+      {/* Fixed Android-Style Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] grid grid-cols-4"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 safe-pb bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] grid grid-cols-5"
       >
         {MOBILE_TAB_ITEMS.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-settle ${
+              `relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[10px] font-medium transition-settle ${
                 isActive
                   ? 'text-[var(--accent-ink)] font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`
             }
           >
-            <Icon className="w-4 h-4" />
-            <span>{label}</span>
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span
+                    className="absolute top-0 w-6 h-0.5 rounded-full bg-[var(--accent-gold)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

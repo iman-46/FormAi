@@ -191,7 +191,8 @@ export interface DeviceModelState {
 
 export interface AppCheckState {
   initialized: boolean;
-  mode: 'debug' | 'recaptcha_v3' | 'unconfigured';
+  mode: 'debug' | 'recaptcha_enterprise' | 'unconfigured';
+  provider: 'recaptcha_enterprise' | 'none';
   debugEnabled: boolean;
   tokenPreview?: string;
   error?: string;

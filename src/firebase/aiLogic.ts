@@ -4,19 +4,69 @@ import {
   GoogleAIBackend,
   InferenceMode,
   InferenceSource,
+  type AI,
   type GenerativeModel,
   type Part,
 } from 'firebase/ai';
-import { firebaseApp } from './config';
-import { ensureAppCheckInitialized } from './appCheck';
+import { firebaseApp, typedFirebaseConfig } from './config';
+import {
+  ensureAppCheckInitialized,
+  ensureValidAppCheckToken,
+  getAppCheckState,
+} from './appCheck';
 import type { DeviceModelState, HybridInferenceMode } from '../types';
 
-// Ensure App Check is configured before initializing Firebase AI Logic
-ensureAppCheckInitialized();
+let aiInstance: AI | null = null;
 
-const ai = getAI(firebaseApp, {
-  backend: new GoogleAIBackend(),
-});
+/**
+ * Returns the singleton Firebase AI Logic instance, guaranteeing App Check is
+ * initialized before getAI() captures the app-check-internal provider.
+ */
+function getAiInstance(): AI {
+  ensureAppCheckInitialized();
+  if (!aiInstance) {
+    aiInstance = getAI(firebaseApp, {
+      backend: new GoogleAIBackend(),
+    });
+  }
+  return aiInstance;
+}
+
+async function ensureCloudAppCheckReady(mode: HybridInferenceMode): Promise<void> {
+  if (mode === 'only_on_device') return;
+  const instance = ensureAppCheckInitialized();
+  if (!instance) {
+    const state = getAppCheckState();
+    throw new Error(
+      state.error ||
+        `Firebase App Check is not configured. Set VITE_FIREBASE_APPCHECK_SITE_KEY to a valid reCAPTCHA Enterprise site key for project ${typedFirebaseConfig.projectId}.`
+    );
+  }
+
+  // In prefer_on_device when on-device Prompt API is present and browser is offline,
+  // allow local on-device execution without requiring network App Check exchange.
+  if (mode === 'prefer_on_device') {
+    const cap = detectBrowserOnDeviceCapability();
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    if (cap.promptApiDetected && isOffline) {
+      return;
+    }
+  }
+
+  await ensureValidAppCheckToken(false);
+}
+
+function enrichAiError(error: unknown): Error {
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  if (/app\s*check/i.test(rawMessage) || /\b401\b/.test(rawMessage) || rawMessage.includes('AI/fetch-error')) {
+    const state = getAppCheckState();
+    const stateNote = state.error ? ` App Check diagnostic: ${state.error}` : '';
+    return new Error(
+      `${rawMessage}${stateNote} — Confirm VITE_FIREBASE_APPCHECK_SITE_KEY (or recaptchaSiteKey in firebase-applet-config.json) matches the reCAPTCHA Enterprise (Fraud Defense) key registered for Web App ${typedFirebaseConfig.appId} in project ${typedFirebaseConfig.projectId}.`
+    );
+  }
+  return error instanceof Error ? error : new Error(rawMessage);
+}
 
 export function toSdkInferenceMode(mode: HybridInferenceMode): InferenceMode {
   switch (mode) {
@@ -75,7 +125,7 @@ export function createHybridModel(
   cloudModelId: string,
   maxOutputTokens = 2048
 ): GenerativeModel {
-  return getGenerativeModel(ai, {
+  return getGenerativeModel(getAiInstance(), {
     mode: toSdkInferenceMode(mode),
     inCloudParams: {
       model: cloudModelId,
@@ -92,7 +142,7 @@ export function createCloudModel(
   systemInstruction?: string,
   maxOutputTokens = 2048
 ): GenerativeModel {
-  return getGenerativeModel(ai, {
+  return getGenerativeModel(getAiInstance(), {
     model: cloudModelId,
     ...(systemInstruction ? { systemInstruction } : {}),
     generationConfig: {
@@ -166,21 +216,27 @@ export async function runHybridGeneration(params: {
   cloudModelId: string;
   maxOutputTokens?: number;
 }): Promise<HybridGenerationResult> {
+  await ensureCloudAppCheckReady(params.mode);
+
   const started = performance.now();
   const model = createHybridModel(params.mode, params.cloudModelId, params.maxOutputTokens ?? 2048);
-  const result = await model.generateContent(params.prompt);
-  const latencyMs = Math.round(performance.now() - started);
-  const inferenceSource = normalizeInferenceSource(result.response.inferenceSource);
-  const usedFallback =
-    (params.mode === 'prefer_on_device' && inferenceSource === 'in_cloud') ||
-    (params.mode === 'prefer_in_cloud' && inferenceSource === 'on_device');
+  try {
+    const result = await model.generateContent(params.prompt);
+    const latencyMs = Math.round(performance.now() - started);
+    const inferenceSource = normalizeInferenceSource(result.response.inferenceSource);
+    const usedFallback =
+      (params.mode === 'prefer_on_device' && inferenceSource === 'in_cloud') ||
+      (params.mode === 'prefer_in_cloud' && inferenceSource === 'on_device');
 
-  return {
-    text: result.response.text(),
-    inferenceSource,
-    usedFallback,
-    latencyMs,
-  };
+    return {
+      text: result.response.text(),
+      inferenceSource,
+      usedFallback,
+      latencyMs,
+    };
+  } catch (err) {
+    throw enrichAiError(err);
+  }
 }
 
 export async function runCloudChatTurn(params: {
@@ -190,21 +246,27 @@ export async function runCloudChatTurn(params: {
   userMessage: string;
   maxOutputTokens?: number;
 }): Promise<HybridGenerationResult> {
+  await ensureCloudAppCheckReady('only_in_cloud');
+
   const started = performance.now();
   const model = createCloudModel(
     params.cloudModelId,
     params.systemInstruction,
     params.maxOutputTokens ?? 2048
   );
-  const chat = model.startChat({ history: params.history });
-  const result = await chat.sendMessage(params.userMessage);
-  const latencyMs = Math.round(performance.now() - started);
-  const inferenceSource = normalizeInferenceSource(result.response.inferenceSource);
+  try {
+    const chat = model.startChat({ history: params.history });
+    const result = await chat.sendMessage(params.userMessage);
+    const latencyMs = Math.round(performance.now() - started);
+    const inferenceSource = normalizeInferenceSource(result.response.inferenceSource);
 
-  return {
-    text: result.response.text(),
-    inferenceSource,
-    usedFallback: false,
-    latencyMs,
-  };
+    return {
+      text: result.response.text(),
+      inferenceSource,
+      usedFallback: false,
+      latencyMs,
+    };
+  } catch (err) {
+    throw enrichAiError(err);
+  }
 }
