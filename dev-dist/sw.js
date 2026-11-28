@@ -82,16 +82,16 @@ define(['./workbox-d667eb67'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/FormAi/index.html",
-    "revision": "0.po9vgmmhdp"
+    "revision": "0.nkl62pokh4g"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/FormAi/index.html"), {
     allowlist: [/^\/$/],
     denylist: [/^\/FormAi\/__\/auth/, /^\/__\/auth/, /^\/api\//]
   }));
-  workbox.registerRoute(/^https:\/\/(identitytoolkit|securetoken|firestore|firebasevertexai|generativelanguage|firebaseremoteconfig|firebaseappcheck|firebaseinstallations)\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/(identitytoolkit|securetoken|firestore|firebasevertexai|generativelanguage|firebaseremoteconfig|firebaseappcheck|content-firebaseappcheck|firebaseinstallations)\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/accounts\.google\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
-  workbox.registerRoute(/^https:\/\/(www\.google\.com|www\.gstatic\.com)\/recaptcha\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/(www\.google\.com|www\.gstatic\.com|www\.recaptcha\.net)\/recaptcha\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/recaptchaenterprise\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
