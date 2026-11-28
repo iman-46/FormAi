@@ -72,7 +72,7 @@ export default function AnalysisPage() {
         </p>
         <Link
           to="/upload"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
         >
           Upload or Load Demo
         </Link>
@@ -235,7 +235,7 @@ export default function AnalysisPage() {
           <button
             type="button"
             onClick={() => setShowRawText((v) => !v)}
-            className="min-h-[42px] px-3.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap text-center"
+            className="min-h-[42px] px-3.5 py-2 rounded-lg btn-secondary text-xs font-medium whitespace-nowrap text-center"
           >
             {showRawText ? 'Hide Source' : 'Source Text'}
           </button>
@@ -243,7 +243,7 @@ export default function AnalysisPage() {
             type="button"
             disabled={Boolean(runningStep)}
             onClick={() => void runFullSuite()}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-settle whitespace-nowrap"
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-60 whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">{runningStep ? runningStep : 'Analyze All'}</span>
@@ -298,7 +298,7 @@ export default function AnalysisPage() {
                   id="lang-select"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                  className="w-full min-h-[40px] pl-8 pr-3 py-2 text-xs font-medium rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full min-h-[40px] pl-8 pr-3 py-2 text-xs font-medium rounded-lg input-luxe"
                 >
                   {remoteConfig.supportedLanguages.map((lang) => (
                     <option key={lang} value={lang}>
@@ -320,7 +320,7 @@ export default function AnalysisPage() {
                 id="mode-select"
                 value={inferenceMode}
                 onChange={(e) => setInferenceMode(e.target.value as HybridInferenceMode)}
-                className="w-full min-h-[40px] px-3 py-2 text-xs font-medium rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full min-h-[40px] px-3 py-2 text-xs font-medium rounded-lg input-luxe"
               >
                 <option value="prefer_on_device">PREFER_ON_DEVICE</option>
                 <option value="only_on_device">ONLY_ON_DEVICE</option>
@@ -335,7 +335,7 @@ export default function AnalysisPage() {
           type="button"
           disabled={Boolean(runningStep)}
           onClick={() => void runSimplifier()}
-          className="w-full lg:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-xs font-semibold disabled:opacity-60 transition-settle whitespace-nowrap"
+          className="w-full lg:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-secondary text-xs font-semibold disabled:opacity-60 whitespace-nowrap"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${runningStep === 'simplifier' ? 'animate-spin' : ''}`} />
           {activeDoc.summary ? 'Regenerate Explanation' : 'Simplify Document'}
@@ -343,7 +343,7 @@ export default function AnalysisPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -366,12 +366,12 @@ export default function AnalysisPage() {
             <div className="flex items-center gap-3 text-xs">
               <span className="inline-flex items-center gap-1.5 font-mono">
                 {activeDoc.lastInferenceSource === 'on_device' ? (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--status-success-text)]">
                     <Cpu className="w-3.5 h-3.5" />
                     ON_DEVICE
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-[var(--accent-primary)]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--accent-gold-ink)]">
                     <Cloud className="w-3.5 h-3.5" />
                     IN_CLOUD
                   </span>
@@ -384,11 +384,11 @@ export default function AnalysisPage() {
               <button
                 type="button"
                 onClick={() => void handleCopySummary()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] text-xs transition-settle"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md btn-secondary text-xs"
               >
                 {copiedSummary ? (
                   <>
-                    <Check className="w-3 h-3 text-emerald-600" /> Copied
+                    <Check className="w-3 h-3 text-[var(--status-success-text)]" /> Copied
                   </>
                 ) : (
                   <>
@@ -412,7 +412,7 @@ export default function AnalysisPage() {
             type="button"
             disabled={Boolean(runningStep)}
             onClick={() => void runSimplifier()}
-            className="px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle"
+            className="px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
           >
             Simplify Document Now
           </button>
@@ -432,7 +432,7 @@ export default function AnalysisPage() {
           <div className="rounded-2xl surface-sheet divide-y divide-[var(--border-hairline)] overflow-hidden">
             {activeDoc.simplifiedClauses.map((clause, idx) => (
               <article key={idx} className="p-6 sm:p-7 space-y-4">
-                <p className="font-mono text-xs font-semibold text-[var(--accent-primary)]">
+                <p className="font-mono text-xs font-semibold text-[var(--accent-gold-ink)]">
                   {clause.sectionReference || `Clause ${idx + 1}`}
                 </p>
 
@@ -464,7 +464,7 @@ export default function AnalysisPage() {
                         </p>
                       </div>
                       <div>
-                        <p className="font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">
+                        <p className="font-semibold text-[var(--status-success-text)] mb-0.5">
                           What you should do
                         </p>
                         <p className="text-[var(--text-secondary)] leading-relaxed">
@@ -484,10 +484,10 @@ export default function AnalysisPage() {
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
         <Link
           to="/action-plans"
-          className="rounded-xl surface-sheet p-4 hover:border-indigo-400 transition-settle flex items-center justify-between gap-3"
+          className="rounded-xl surface-sheet p-4 hover:border-[var(--accent-gold)] transition-settle flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <CheckSquare className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <CheckSquare className="w-5 h-5 text-[var(--accent-ink)] shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold">Action Plan</p>
               <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -500,10 +500,10 @@ export default function AnalysisPage() {
 
         <Link
           to="/deadlines"
-          className="rounded-xl surface-sheet p-4 hover:border-indigo-400 transition-settle flex items-center justify-between gap-3"
+          className="rounded-xl surface-sheet p-4 hover:border-[var(--accent-gold)] transition-settle flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <CalendarClock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <CalendarClock className="w-5 h-5 text-[var(--status-warning-text)] shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold">Deadlines</p>
               <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -516,10 +516,10 @@ export default function AnalysisPage() {
 
         <Link
           to="/checklist"
-          className="rounded-xl surface-sheet p-4 hover:border-indigo-400 transition-settle flex items-center justify-between gap-3"
+          className="rounded-xl surface-sheet p-4 hover:border-[var(--accent-gold)] transition-settle flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <ClipboardCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <ClipboardCheck className="w-5 h-5 text-[var(--status-success-text)] shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold">Document Checklist</p>
               <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -532,10 +532,10 @@ export default function AnalysisPage() {
 
         <Link
           to="/ask-ai"
-          className="rounded-xl surface-sheet p-4 hover:border-indigo-400 transition-settle flex items-center justify-between gap-3"
+          className="rounded-xl surface-sheet p-4 hover:border-[var(--accent-gold)] transition-settle flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <MessageSquareText className="w-5 h-5 text-[var(--accent-primary)] shrink-0" />
+            <MessageSquareText className="w-5 h-5 text-[var(--accent-gold-ink)] shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-semibold">Ask Your Document</p>
               <p className="text-[11px] text-[var(--text-muted)]">Multi-turn Q&amp;A</p>

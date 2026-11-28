@@ -35,7 +35,7 @@ export default function ChecklistPage() {
         <p className="text-sm font-semibold mb-2">Select or upload a document first</p>
         <Link
           to="/upload"
-          className="inline-flex px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+          className="inline-flex px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
         >
           Upload Document
         </Link>
@@ -102,7 +102,7 @@ export default function ChecklistPage() {
           type="button"
           disabled={scanning}
           onClick={() => void handleScan()}
-          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-settle shrink-0"
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-60 shrink-0"
         >
           <Sparkles className="w-3.5 h-3.5" />
           {scanning ? 'Scanning Requirements...' : requirements.length > 0 ? 'Re-scan Documents' : 'Extract Required Documents'}
@@ -118,19 +118,19 @@ export default function ChecklistPage() {
             </div>
             <div>
               <span className="text-[var(--text-muted)]">Mandatory: </span>
-              <span className="font-mono font-semibold text-rose-700 dark:text-rose-400">
+              <span className="font-mono font-semibold text-[var(--status-danger-text)]">
                 {mandatoryCount}
               </span>
             </div>
             <div>
               <span className="text-[var(--text-muted)]">Available: </span>
-              <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono font-semibold text-[var(--status-success-text)]">
                 {readyCount}
               </span>
             </div>
             <div>
               <span className="text-[var(--text-muted)]">Missing: </span>
-              <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">
+              <span className="font-mono font-semibold text-[var(--status-warning-text)]">
                 {missingCount}
               </span>
             </div>
@@ -162,7 +162,7 @@ export default function ChecklistPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -187,7 +187,7 @@ export default function ChecklistPage() {
                 <p
                   className={`text-xs font-semibold ${
                     item.mandatory
-                      ? 'text-rose-700 dark:text-rose-400'
+                      ? 'text-[var(--status-danger-text)]'
                       : 'text-[var(--text-muted)]'
                   }`}
                 >
@@ -221,11 +221,11 @@ export default function ChecklistPage() {
                       className={`min-h-[38px] px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded-md transition-settle whitespace-nowrap text-center ${
                         active
                           ? opt.value === 'available'
-                            ? 'bg-emerald-600 text-white'
+                            ? 'bg-[#123C35] dark:bg-[#86CBB0] text-[#F5F1E8] dark:text-[#111816]'
                             : opt.value === 'missing'
-                              ? 'bg-rose-600 text-white'
+                              ? 'bg-[#8F2D38] dark:bg-[#EEA3AB] text-[#FCFaf5] dark:text-[#111816]'
                               : opt.value === 'needs_verification'
-                                ? 'bg-amber-600 text-white'
+                                ? 'bg-[#855E21] dark:bg-[#D2AE75] text-[#FCFaf5] dark:text-[#111816]'
                                 : 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                           : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}

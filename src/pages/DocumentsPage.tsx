@@ -41,7 +41,7 @@ export default function DocumentsPage() {
         </div>
         <Link
           to="/upload"
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[42px] py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle whitespace-nowrap"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[42px] py-2 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap"
         >
           <Upload className="w-3.5 h-3.5" />
           Upload Document
@@ -57,7 +57,7 @@ export default function DocumentsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search documents by title or filename..."
-            className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm rounded-lg input-luxe"
           />
         </div>
 
@@ -96,7 +96,7 @@ export default function DocumentsPage() {
           </p>
           <Link
             to="/upload"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg btn-primary text-xs font-semibold"
           >
             Go to Upload
           </Link>
@@ -111,7 +111,7 @@ export default function DocumentsPage() {
                 <div
                   key={d.id}
                   className={`p-4 space-y-3 ${
-                    isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''
+                    isSelected ? 'bg-[var(--accent-gold-soft)]' : ''
                   }`}
                 >
                   <div>
@@ -120,7 +120,7 @@ export default function DocumentsPage() {
                         {d.title}
                       </p>
                       {isSelected && (
-                        <span className="text-[11px] font-medium text-[var(--accent-primary)] shrink-0">
+                        <span className="text-[11px] font-semibold text-[var(--accent-ink)] shrink-0">
                           · Active
                         </span>
                       )}
@@ -144,7 +144,7 @@ export default function DocumentsPage() {
                         setActiveDocId(d.id);
                         navigate('/analysis');
                       }}
-                      className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+                      className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg btn-primary text-xs font-semibold"
                     >
                       Analyze
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ export default function DocumentsPage() {
                     <button
                       type="button"
                       onClick={() => setPreviewId(previewId === d.id ? null : d.id)}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)]"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg btn-secondary"
                       aria-label="Preview extracted text"
                     >
                       <Eye className="w-4 h-4" />
@@ -160,7 +160,7 @@ export default function DocumentsPage() {
                     <button
                       type="button"
                       onClick={() => void removeDocument(d.id)}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-rose-600"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] transition-settle"
                       aria-label="Delete document"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -192,7 +192,7 @@ export default function DocumentsPage() {
                         key={d.id}
                         className={`transition-settle ${
                           isSelected
-                            ? 'bg-indigo-50/50 dark:bg-indigo-950/20'
+                            ? 'bg-[var(--accent-gold-soft)]'
                             : 'hover:bg-[var(--bg-canvas)]/70'
                         }`}
                       >
@@ -200,7 +200,7 @@ export default function DocumentsPage() {
                           <div className="flex items-center gap-2">
                             <p className="font-semibold text-sm text-[var(--text-primary)]">{d.title}</p>
                             {isSelected && (
-                              <span className="text-[11px] font-medium text-[var(--accent-primary)]">
+                              <span className="text-[11px] font-semibold text-[var(--accent-ink)]">
                                 · Active
                               </span>
                             )}
@@ -226,7 +226,7 @@ export default function DocumentsPage() {
                             <button
                               type="button"
                               onClick={() => setPreviewId(previewId === d.id ? null : d.id)}
-                              className="p-1.5 rounded-lg border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition-settle"
+                              className="p-1.5 rounded-lg btn-secondary"
                               title="Preview extracted text"
                               aria-label="Preview extracted text"
                             >
@@ -238,7 +238,7 @@ export default function DocumentsPage() {
                                 setActiveDocId(d.id);
                                 navigate('/analysis');
                               }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white font-semibold hover:opacity-90 transition-settle"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg btn-primary font-semibold"
                             >
                               Analyze
                               <ArrowRight className="w-3 h-3" />
@@ -246,7 +246,7 @@ export default function DocumentsPage() {
                             <button
                               type="button"
                               onClick={() => void removeDocument(d.id)}
-                              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600 transition-settle"
+                              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] transition-settle"
                               title="Delete document"
                               aria-label="Delete document"
                             >
@@ -275,11 +275,11 @@ export default function DocumentsPage() {
                 <button
                   type="button"
                   onClick={() => void handleCopyText(previewDoc.id, previewDoc.extractedText)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--border-hairline)] text-xs hover:bg-[var(--bg-subtle)] transition-settle"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md btn-secondary text-xs"
                 >
                   {copiedId === previewDoc.id ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
+                      <Check className="w-3.5 h-3.5 text-[var(--status-success-text)]" /> Copied
                     </>
                   ) : (
                     <>

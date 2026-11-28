@@ -113,11 +113,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0C0F16] dark:bg-[#07090D] text-slate-200 border-r border-white/10">
-      <div className="px-5 h-16 flex items-center justify-between border-b border-white/10 shrink-0">
+    <div className="flex flex-col h-full bg-[var(--bg-sidebar)] text-[#F5F1E8] border-r border-[#D2AE75]/20 dark:border-[var(--border-hairline)]">
+      <div className="px-5 h-16 flex items-center justify-between border-b border-[#F5F1E8]/12 shrink-0">
         <Link
           to="/"
-          className="inline-flex items-center gap-2.5 font-display text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 font-display text-base font-bold tracking-tight text-[#F5F1E8] whitespace-nowrap shrink-0"
         >
           <BrandMark className="w-6 h-6 shrink-0" />
           <span>FormWise AI</span>
@@ -125,18 +125,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+          className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[#A8B9A9] hover:text-[#F5F1E8]"
           aria-label="Close navigation"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="px-4 pt-4 pb-3 space-y-3 border-b border-white/10">
+      <div className="px-4 pt-4 pb-3 space-y-3 border-b border-[#F5F1E8]/12">
         <Link
           to="/upload"
           onClick={() => setMobileMenuOpen(false)}
-          className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold transition-settle whitespace-nowrap shadow-xs"
+          className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#D2AE75] hover:bg-[#DEC08F] text-[#122420] text-xs font-semibold transition-settle whitespace-nowrap shadow-xs"
         >
           <Upload className="w-3.5 h-3.5 shrink-0" />
           Upload Document
@@ -146,7 +146,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div>
             <label
               htmlFor="sidebar-active-doc"
-              className="block text-[11px] font-medium text-slate-400 mb-1.5"
+              className="block text-[11px] font-medium text-[#A8B9A9] mb-1.5"
             >
               Active Document
             </label>
@@ -154,10 +154,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               id="sidebar-active-doc"
               value={activeDocId || ''}
               onChange={(e) => setActiveDocId(e.target.value || null)}
-              className="w-full min-h-[40px] rounded-lg bg-white/5 border border-white/10 text-xs text-slate-100 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 truncate"
+              className="w-full min-h-[40px] rounded-lg bg-[#0D2E28] dark:bg-[#15221E] border border-[#A8B9A9]/25 text-xs text-[#F5F1E8] px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#D2AE75] truncate"
             >
               {documents.map((d) => (
-                <option key={d.id} value={d.id} className="bg-[#0C0F16] text-white">
+                <option key={d.id} value={d.id} className="bg-[#123C35] text-[#F5F1E8]">
                   {d.title}
                 </option>
               ))}
@@ -169,7 +169,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Workspace navigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 mb-1.5 text-[11px] font-medium text-slate-500">
+            <p className="px-3 mb-1.5 text-[11px] font-medium text-[#A8B9A9]/80">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -179,15 +179,23 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   to={to}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 min-h-[40px] py-2 rounded-lg text-xs font-medium transition-settle whitespace-nowrap ${
+                    `flex items-center gap-3 px-3 min-h-[40px] py-2 rounded-lg text-xs font-medium transition-settle whitespace-nowrap border ${
                       isActive
-                        ? 'bg-white/10 text-white'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                        ? 'bg-[var(--bg-sidebar-active)] text-[#F5F1E8] border-[#D2AE75]/35'
+                        : 'border-transparent text-[#A8B9A9] hover:text-[#F5F1E8] hover:bg-[var(--bg-sidebar-hover)]'
                     }`
                   }
                 >
-                  <Icon className="w-4 h-4 shrink-0 opacity-85" />
-                  <span className="truncate">{label}</span>
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-[#D2AE75]' : 'opacity-85'
+                        }`}
+                      />
+                      <span className="truncate">{label}</span>
+                    </>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -195,11 +203,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <div className="p-4 border-t border-white/10">
+      <div className="p-4 border-t border-[#F5F1E8]/12">
         {user ? (
           <div className="flex items-center gap-3">
             {avatarError ? (
-              <div className="w-8 h-8 rounded-full bg-indigo-600/30 border border-white/15 text-xs font-semibold text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#D2AE75]/20 border border-[#D2AE75]/45 text-xs font-semibold text-[#F5F1E8] flex items-center justify-center shrink-0">
                 {(user.displayName || user.email || 'F')[0].toUpperCase()}
               </div>
             ) : (
@@ -208,21 +216,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 alt={user.displayName || 'Account avatar'}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarError(true)}
-                className="w-8 h-8 rounded-full object-cover border border-white/15 shrink-0"
+                className="w-8 h-8 rounded-full object-cover border border-[#D2AE75]/40 shrink-0"
               />
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-white truncate">
+              <p className="text-xs font-medium text-[#F5F1E8] truncate">
                 {user.displayName || 'FormWise User'}
               </p>
-              <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
+              <p className="text-[11px] text-[#A8B9A9] truncate">{user.email}</p>
             </div>
             <button
               type="button"
               onClick={() => void handleLogout()}
               title="Sign Out"
               aria-label="Sign Out"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-settle shrink-0"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#A8B9A9] hover:text-[#F5F1E8] hover:bg-[#F5F1E8]/10 transition-settle shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -230,7 +238,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         ) : (
           <Link
             to="/auth"
-            className="block w-full text-center px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-white transition-settle"
+            className="block w-full text-center px-3 py-2.5 rounded-lg bg-[#F5F1E8]/10 hover:bg-[#F5F1E8]/16 border border-[#D2AE75]/30 text-xs font-medium text-[#F5F1E8] transition-settle"
           >
             Sign In to Sync Cloud
           </Link>
@@ -253,7 +261,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Close overlay"
-            className="flex-1 bg-black/60 backdrop-blur-xs"
+            className="flex-1 bg-[#0C1714]/65 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
         </div>
@@ -267,7 +275,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)]"
+              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
               aria-label="Open navigation"
             >
               <Menu className="w-4 h-4" />
@@ -291,13 +299,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle"
             >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-[var(--accent-gold)]" />}
             </button>
           </div>
         </header>
 
         {user && !user.emailVerified && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+          <div className="bg-[var(--status-warning-bg)] border-b border-[var(--status-warning-border)] px-4 sm:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--status-warning-text)]">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>
@@ -309,14 +317,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => void handleResendVerification()}
-                className="px-2.5 py-1.5 rounded-md border border-amber-400/60 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-settle"
+                className="px-2.5 py-1.5 rounded-md border border-[var(--status-warning-border)] font-medium hover:bg-[var(--bg-surface)]/50 transition-settle"
               >
                 Resend Email
               </button>
               <button
                 type="button"
                 onClick={() => void refreshAuthVerification()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-900 text-white dark:bg-amber-500 dark:text-slate-950 font-medium transition-settle"
+                className="btn-primary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium"
               >
                 <RefreshCw className="w-3 h-3" />
                 Refresh Status
@@ -326,7 +334,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         )}
 
         {firestoreSyncError && (
-          <div className="bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900/60 px-4 sm:px-8 py-2.5 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <div className="bg-[var(--status-danger-bg)] border-b border-[var(--status-danger-border)] px-4 sm:px-8 py-2.5 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span className="truncate">Firestore sync notice: {firestoreSyncError}</span>
           </div>
@@ -340,7 +348,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <span>
             FormWise AI is an informational document assistant. Always verify official deadlines, fees, and eligibility directly with the issuing organization.
           </span>
-          <span className="font-mono">Firebase AI Logic</span>
+          <span className="font-mono text-[var(--accent-gold-ink)]">Firebase AI Logic</span>
         </footer>
       </div>
 
@@ -356,7 +364,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             className={({ isActive }) =>
               `flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-settle ${
                 isActive
-                  ? 'text-[var(--accent-primary)]'
+                  ? 'text-[var(--accent-ink)] font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`
             }

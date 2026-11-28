@@ -22,7 +22,7 @@ function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-slate-500">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
         Initializing FormWise AI workspace...
       </div>
     );

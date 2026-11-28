@@ -84,55 +84,55 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] grid lg:grid-cols-12">
       {/* Editorial Architecture Panel (Desktop Left) */}
-      <div className="hidden lg:flex lg:col-span-5 bg-[#0C0F16] text-slate-200 p-10 xl:p-14 flex-col justify-between border-r border-white/10">
+      <div className="hidden lg:flex lg:col-span-5 bg-[var(--bg-sidebar)] text-[#F5F1E8] p-10 xl:p-14 flex-col justify-between border-r border-[#D2AE75]/20 dark:border-[var(--border-hairline)]">
         <div>
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#F5F1E8]"
           >
             <BrandMark className="w-6 h-6" />
             <span>FormWise AI</span>
           </Link>
 
-          <h2 className="font-display text-3xl font-bold tracking-tight text-white mt-12 leading-[1.15] text-balance">
+          <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F1E8] mt-12 leading-[1.15] text-balance">
             Your private workspace for dense forms and official notices.
           </h2>
-          <p className="text-sm text-slate-400 mt-4 leading-relaxed max-w-md">
+          <p className="text-sm text-[#D4DDD3] mt-4 leading-relaxed max-w-md">
             Sign in to persist extracted action plans, document checklists, deadlines, and real Firebase AI Logic audit logs across sessions.
           </p>
 
-          <div className="mt-10 space-y-5 border-t border-white/10 pt-8">
+          <div className="mt-10 space-y-5 border-t border-[#F5F1E8]/15 pt-8">
             <div className="flex items-start gap-3.5">
-              <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0 text-emerald-400">
+              <div className="w-8 h-8 rounded-lg bg-[#F5F1E8]/8 border border-[#D2AE75]/25 flex items-center justify-center shrink-0 text-[#D2AE75]">
                 <Cpu className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-white">Local-First Parsing &amp; On-Device AI</p>
-                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs font-semibold text-[#F5F1E8]">Local-First Parsing &amp; On-Device AI</p>
+                <p className="text-xs text-[#A8B9A9] mt-0.5 leading-relaxed">
                   PDFs and DOCX files are extracted inside Chrome; single-turn tasks prefer Chrome Gemini Nano.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0 text-indigo-400">
+              <div className="w-8 h-8 rounded-lg bg-[#F5F1E8]/8 border border-[#D2AE75]/25 flex items-center justify-center shrink-0 text-[#D2AE75]">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-white">Strict Account Isolation</p>
-                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs font-semibold text-[#F5F1E8]">Strict Account Isolation</p>
+                <p className="text-xs text-[#A8B9A9] mt-0.5 leading-relaxed">
                   Cloud Firestore rules enforce per-user ownership and optional text-free metadata retention.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0 text-amber-400">
+              <div className="w-8 h-8 rounded-lg bg-[#F5F1E8]/8 border border-[#D2AE75]/25 flex items-center justify-center shrink-0 text-[#D2AE75]">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-white">Source-Cited Reasoning</p>
-                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                <p className="text-xs font-semibold text-[#F5F1E8]">Source-Cited Reasoning</p>
+                <p className="text-xs text-[#A8B9A9] mt-0.5 leading-relaxed">
                   Every simplified clause, deadline, and answer links back to exact document wording.
                 </p>
               </div>
@@ -140,7 +140,7 @@ export default function AuthPage() {
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-[#A8B9A9]">
           FormWise AI · #BuildHybridAI 2026
         </p>
       </div>
@@ -179,14 +179,14 @@ export default function AuthPage() {
             </div>
 
             {error && (
-              <div className="mb-4 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+              <div className="mb-4 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3.5 text-xs text-[var(--status-danger-text)] flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
             {notice && (
-              <div className="mb-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-start gap-2.5">
+              <div className="mb-4 rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-3.5 text-xs text-[var(--status-success-text)] flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{notice}</span>
               </div>
@@ -198,7 +198,7 @@ export default function AuthPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => void handleGoogleSignIn()}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-sm font-medium flex items-center justify-center gap-2.5 transition-settle disabled:opacity-60"
+                  className="btn-secondary w-full min-h-[44px] py-2.5 px-4 rounded-lg text-sm font-medium flex items-center justify-center gap-2.5 disabled:opacity-60"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -244,7 +244,7 @@ export default function AuthPage() {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Alex Morgan"
-                      className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="input-luxe w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg"
                     />
                   </div>
                 </div>
@@ -263,7 +263,7 @@ export default function AuthPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="input-luxe w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg"
                   />
                 </div>
               </div>
@@ -283,7 +283,7 @@ export default function AuthPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimum 6 characters"
-                      className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="input-luxe w-full min-h-[44px] pl-9 pr-3 py-2 text-sm rounded-lg"
                     />
                   </div>
                 </div>
@@ -292,7 +292,7 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[46px] py-2.5 px-4 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-sm font-semibold hover:opacity-90 transition-settle disabled:opacity-60"
+                className="btn-primary w-full min-h-[46px] py-2.5 px-4 rounded-lg text-sm font-semibold disabled:opacity-60"
               >
                 {loading
                   ? 'Processing...'

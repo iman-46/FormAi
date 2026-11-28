@@ -181,9 +181,9 @@ export default function UploadPage() {
             await loadCompetitionDemo(true);
             navigate('/analysis');
           }}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[42px] py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap shrink-0"
+          className="btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[42px] py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0"
         >
-          <Play className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <Play className="w-3.5 h-3.5 text-[var(--accent-gold-ink)]" />
           Load Demo Notice
         </button>
       </div>
@@ -215,14 +215,14 @@ export default function UploadPage() {
           </button>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+        <span className="inline-flex items-center gap-1.5 text-xs text-[var(--status-success-text)] font-medium">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           Zero server binary upload
         </span>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
@@ -242,8 +242,8 @@ export default function UploadPage() {
           }}
           className={`rounded-2xl border-2 border-dashed p-7 sm:p-12 text-center transition-settle bg-dot-matrix ${
             dragging
-              ? 'border-[var(--accent-primary)] bg-indigo-50/40 dark:bg-indigo-950/20'
-              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
+              ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)]'
+              : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
           }`}
         >
           <input
@@ -258,7 +258,7 @@ export default function UploadPage() {
           />
 
           <div className="w-12 h-12 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-center mx-auto mb-4">
-            <Upload className="w-5 h-5 text-[var(--accent-primary)]" />
+            <Upload className="w-5 h-5 text-[var(--accent-ink)]" />
           </div>
 
           <h2 className="font-display text-base sm:text-lg font-bold mb-1.5">
@@ -270,7 +270,7 @@ export default function UploadPage() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full sm:w-auto px-5 min-h-[44px] py-2.5 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle"
+            className="btn-primary w-full sm:w-auto px-5 min-h-[44px] py-2.5 rounded-lg text-xs font-semibold"
           >
             Choose Files from Device
           </button>
@@ -293,7 +293,7 @@ export default function UploadPage() {
       ) : (
         <form
           onSubmit={(e) => void handlePasteSubmit(e)}
-          className="rounded-2xl surface-sheet p-6 sm:p-7 space-y-4"
+          className="rounded-2xl surface-sheet p-5 sm:p-7 space-y-4"
         >
           <div>
             <label htmlFor="paste-title" className="block text-xs font-medium mb-1.5">
@@ -305,7 +305,7 @@ export default function UploadPage() {
               value={pasteTitle}
               onChange={(e) => setPasteTitle(e.target.value)}
               placeholder="e.g., Graduate Fellowship Application Guidelines"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="input-luxe w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-lg"
             />
           </div>
           <div>
@@ -319,13 +319,13 @@ export default function UploadPage() {
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
               placeholder="Paste official notice, instructions, terms, or form clauses here..."
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
+              className="input-luxe w-full px-3.5 py-2.5 text-sm rounded-lg leading-relaxed"
             />
           </div>
           <div className="flex justify-end pt-2">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle"
+              className="btn-primary w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold"
             >
               Add to Workspace &amp; Analyze
               <ArrowRight className="w-3.5 h-3.5" />
@@ -336,7 +336,7 @@ export default function UploadPage() {
 
       {/* Session Uploaded Preview Queue */}
       {uploadedBatch.length > 0 && (
-        <section className="rounded-2xl surface-sheet p-6 space-y-4">
+        <section className="rounded-2xl surface-sheet p-5 sm:p-6 space-y-4">
           <h2 className="font-display text-base font-bold">Processed in This Session</h2>
           <div className="divide-y divide-[var(--border-hairline)]">
             {uploadedBatch.map((item) => (
@@ -355,12 +355,12 @@ export default function UploadPage() {
 
                   <div className="flex items-center gap-3 shrink-0">
                     {item.extractionStatus === 'ready' ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success-text)]">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Extracted ({item.extractedText?.length.toLocaleString()} chars)
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-warning-text)]">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         Scanned / No Text Layer
                       </span>
@@ -370,7 +370,7 @@ export default function UploadPage() {
                       type="button"
                       onClick={() => setUploadedBatch((prev) => prev.filter((x) => x.id !== item.id))}
                       aria-label="Dismiss from session list"
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600 transition-settle"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--status-danger-text)] transition-settle"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -378,15 +378,15 @@ export default function UploadPage() {
                 </div>
 
                 {item.extractionStatus === 'needs_ocr' && (
-                  <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-amber-900 dark:text-amber-200 max-w-xl leading-relaxed">
+                  <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-[var(--status-warning-text)] max-w-xl leading-relaxed">
                       No selectable text was detected in this file. FormWise AI never invents text—you can transcribe page 1 via Cloud Multimodal OCR with your consent, or upload a text-based PDF.
                     </p>
                     <button
                       type="button"
                       disabled={ocrLoadingId === item.id}
                       onClick={() => void handleCloudOcr(item)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-900 text-white dark:bg-amber-500 dark:text-slate-950 text-xs font-semibold shrink-0 disabled:opacity-60 transition-settle"
+                      className="btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] py-2 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-60"
                     >
                       <ScanText className="w-3.5 h-3.5" />
                       {ocrLoadingId === item.id ? 'Running Cloud OCR...' : 'Run Cloud OCR (Page 1)'}
@@ -406,7 +406,7 @@ export default function UploadPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/analysis')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle"
+                      className="btn-primary w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold"
                     >
                       Open Analysis Workspace
                       <ArrowRight className="w-3.5 h-3.5" />

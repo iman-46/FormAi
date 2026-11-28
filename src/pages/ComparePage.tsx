@@ -107,15 +107,15 @@ export default function ComparePage() {
         <button
           type="button"
           onClick={() => void handleLoadDemoPair()}
-          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap shrink-0"
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg btn-secondary text-xs font-semibold whitespace-nowrap shrink-0"
         >
-          <Play className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+          <Play className="w-3.5 h-3.5 text-[var(--accent-gold-ink)]" />
           Load Demo Notice + Addendum
         </button>
       </div>
 
       {!remoteConfig.enableDocumentCompare && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-xs text-[var(--status-warning-text)]">
           Document comparison is currently disabled via Firebase Remote Config.
         </div>
       )}
@@ -130,7 +130,7 @@ export default function ComparePage() {
             id="compare-doc-a"
             value={selectedA?.id || ''}
             onChange={(e) => setDocAId(e.target.value)}
-            className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+            className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg input-luxe"
           >
             {documents.length === 0 && <option value="">No documents available</option>}
             {documents.map((d) => (
@@ -147,7 +147,7 @@ export default function ComparePage() {
             onClick={handleSwap}
             title="Swap baseline and revised documents"
             aria-label="Swap documents"
-            className="w-full md:w-auto min-h-[40px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-[var(--text-muted)] transition-settle"
+            className="w-full md:w-auto min-h-[40px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg btn-secondary text-[var(--text-muted)]"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             <span className="md:hidden text-xs font-medium">Swap Baseline &amp; Revised</span>
@@ -162,7 +162,7 @@ export default function ComparePage() {
             id="compare-doc-b"
             value={selectedB?.id || ''}
             onChange={(e) => setDocBId(e.target.value)}
-            className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+            className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg input-luxe"
           >
             {documents.length === 0 && <option value="">No documents available</option>}
             {documents.map((d) => (
@@ -178,7 +178,7 @@ export default function ComparePage() {
             type="button"
             disabled={running || documents.length < 2 || !remoteConfig.enableDocumentCompare}
             onClick={() => void handleCompare()}
-            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 transition-settle whitespace-nowrap"
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
           >
             <GitCompareArrows className="w-3.5 h-3.5" />
             {running ? 'Comparing...' : 'Compare'}
@@ -187,7 +187,7 @@ export default function ComparePage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -200,19 +200,19 @@ export default function ComparePage() {
               {displayed.docATitle} <span className="text-[var(--text-muted)] font-normal">vs.</span>{' '}
               {displayed.docBTitle}
             </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-primary)]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[var(--accent-gold-ink)]">
               <Cloud className="w-3.5 h-3.5" />
               {displayed.inferenceSource.toUpperCase()}
             </span>
           </div>
 
           <div className="grid md:grid-cols-2 gap-4">
-            <ComparisonSection title="Changed Deadlines" items={displayed.changedDeadlines} tone="amber" />
-            <ComparisonSection title="Conflicting Instructions" items={displayed.conflictingInstructions} tone="rose" />
-            <ComparisonSection title="Different Requirements" items={displayed.differentRequirements} tone="blue" />
-            <ComparisonSection title="Important Changes" items={displayed.importantChanges} tone="indigo" />
-            <ComparisonSection title="Key Differences" items={displayed.differences} tone="slate" />
-            <ComparisonSection title="Similarities" items={displayed.similarities} tone="emerald" />
+            <ComparisonSection title="Changed Deadlines" items={displayed.changedDeadlines} tone="warning" />
+            <ComparisonSection title="Conflicting Instructions" items={displayed.conflictingInstructions} tone="danger" />
+            <ComparisonSection title="Different Requirements" items={displayed.differentRequirements} tone="emerald" />
+            <ComparisonSection title="Important Changes" items={displayed.importantChanges} tone="gold" />
+            <ComparisonSection title="Key Differences" items={displayed.differences} tone="neutral" />
+            <ComparisonSection title="Similarities" items={displayed.similarities} tone="success" />
           </div>
         </div>
       ) : (
@@ -235,15 +235,15 @@ function ComparisonSection({
 }: {
   title: string;
   items: string[];
-  tone: 'amber' | 'rose' | 'blue' | 'indigo' | 'slate' | 'emerald';
+  tone: 'warning' | 'danger' | 'emerald' | 'gold' | 'neutral' | 'success';
 }) {
   const titleColors: Record<typeof tone, string> = {
-    amber: 'text-amber-700 dark:text-amber-400',
-    rose: 'text-rose-700 dark:text-rose-400',
-    blue: 'text-blue-700 dark:text-blue-400',
-    indigo: 'text-[var(--accent-primary)]',
-    slate: 'text-[var(--text-primary)]',
-    emerald: 'text-emerald-700 dark:text-emerald-400',
+    warning: 'text-[var(--status-warning-text)]',
+    danger: 'text-[var(--status-danger-text)]',
+    emerald: 'text-[var(--accent-ink)]',
+    gold: 'text-[var(--accent-gold-ink)]',
+    neutral: 'text-[var(--text-primary)]',
+    success: 'text-[var(--status-success-text)]',
   };
 
   return (

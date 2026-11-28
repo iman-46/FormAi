@@ -16,42 +16,42 @@ const STATUS_META: Record<
     label: 'Hybrid Ready',
     subtitle: 'Select an action to route through Firebase AI Logic.',
     toneClass: 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]',
-    iconBgClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
+    iconBgClass: 'bg-[var(--bg-subtle)] text-[var(--accent-ink)]',
     Icon: Cpu,
   },
   INITIALIZING: {
     label: 'Initializing',
     subtitle: 'Preparing the Chrome on-device model.',
-    toneClass: 'border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/25 text-indigo-950 dark:text-indigo-200',
-    iconBgClass: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300',
+    toneClass: 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--text-primary)]',
+    iconBgClass: 'bg-[var(--accent-gold-soft)] text-[var(--accent-gold-ink)]',
     Icon: Loader2,
   },
   LOCAL_AI: {
     label: 'Local On-Device',
     subtitle: 'Processed privately on your device via Chrome Prompt API.',
-    toneClass: 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/25 text-emerald-950 dark:text-emerald-200',
-    iconBgClass: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300',
+    toneClass: 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--text-primary)]',
+    iconBgClass: 'bg-[#123C35] text-[#F5F1E8] dark:bg-[#1E5349] dark:text-[#F5F1E8]',
     Icon: Cpu,
   },
   CLOUD_AI: {
     label: 'Cloud AI',
     subtitle: 'Processed via Firebase AI Logic cloud Gemini.',
-    toneClass: 'border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/25 text-indigo-950 dark:text-indigo-200',
-    iconBgClass: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300',
+    toneClass: 'border-[var(--accent-gold)]/45 bg-[var(--accent-gold-soft)] text-[var(--text-primary)]',
+    iconBgClass: 'bg-[#123C35] text-[#D2AE75] dark:bg-[#D2AE75] dark:text-[#122420]',
     Icon: Cloud,
   },
   FALLBACK: {
     label: 'Cloud Fallback',
     subtitle: 'Cloud inference selected automatically because local model was unavailable.',
-    toneClass: 'border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/25 text-amber-950 dark:text-amber-200',
-    iconBgClass: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300',
+    toneClass: 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--text-primary)]',
+    iconBgClass: 'bg-[var(--accent-gold-soft)] text-[var(--status-warning-text)]',
     Icon: ArrowLeftRight,
   },
   ERROR: {
     label: 'Error',
     subtitle: 'AI processing could not complete.',
-    toneClass: 'border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/25 text-rose-950 dark:text-rose-200',
-    iconBgClass: 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300',
+    toneClass: 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--text-primary)]',
+    iconBgClass: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] border border-[var(--status-danger-border)]',
     Icon: AlertCircle,
   },
 };
@@ -99,9 +99,9 @@ export function AIStatusBadge({ compact = false }: { compact?: boolean }) {
         <div className="flex items-center gap-3 w-full sm:w-auto shrink-0">
           {deviceModelState.status === 'downloading' && (
             <div className="flex items-center gap-2.5 text-xs font-mono tabular-nums w-full sm:w-auto">
-              <div className="flex-1 sm:w-32 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+              <div className="flex-1 sm:w-32 h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
                 <div
-                  className="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-150"
+                  className="h-full bg-[var(--accent-primary)] transition-all duration-150"
                   style={{ width: `${Math.round(deviceModelState.downloadProgress * 100)}%` }}
                 />
               </div>
@@ -110,7 +110,7 @@ export function AIStatusBadge({ compact = false }: { compact?: boolean }) {
           )}
 
           {deviceModelState.status === 'ready' ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-success-text)] whitespace-nowrap">
               <CheckCircle2 className="w-3.5 h-3.5" />
               On-device model ready
             </span>
@@ -118,9 +118,9 @@ export function AIStatusBadge({ compact = false }: { compact?: boolean }) {
             <button
               type="button"
               onClick={() => void triggerDeviceModelInit()}
-              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap shrink-0"
+              className="btn-secondary w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-[var(--accent-gold-ink)]" />
               Initialize On-Device Model
             </button>
           ) : null}

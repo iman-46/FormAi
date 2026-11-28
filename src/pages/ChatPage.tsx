@@ -29,7 +29,7 @@ export default function ChatPage() {
         <p className="text-sm font-semibold mb-2">Select or upload a document first</p>
         <Link
           to="/upload"
-          className="inline-flex px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+          className="inline-flex px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
         >
           Upload Document
         </Link>
@@ -129,7 +129,7 @@ export default function ChatPage() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 text-xs font-mono text-[var(--accent-primary)] shrink-0">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] text-xs font-mono text-[var(--accent-gold-ink)] shrink-0">
           <Cloud className="w-3.5 h-3.5" />
           CLOUD CHAT SESSION
         </div>
@@ -143,7 +143,7 @@ export default function ChatPage() {
             type="button"
             disabled={sending}
             onClick={() => void sendQuestion(q)}
-            className="shrink-0 sm:shrink whitespace-nowrap sm:whitespace-normal min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-indigo-400 transition-settle"
+            className="shrink-0 sm:shrink whitespace-nowrap sm:whitespace-normal min-h-[38px] px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-gold)] transition-settle"
           >
             {q}
           </button>
@@ -151,7 +151,7 @@ export default function ChatPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -162,7 +162,7 @@ export default function ChatPage() {
         {chatMessages.length === 0 ? (
           <div className="py-12 sm:py-20 text-center">
             <div className="w-11 h-11 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-center mx-auto mb-3.5">
-              <MessageSquareText className="w-5 h-5 text-[var(--accent-primary)]" />
+              <MessageSquareText className="w-5 h-5 text-[var(--accent-ink)]" />
             </div>
             <p className="text-sm font-semibold mb-1">Ask anything about "{activeDoc.title}"</p>
             <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
@@ -178,14 +178,14 @@ export default function ChatPage() {
               <div
                 className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-[#111318] dark:bg-[#4F46E5] text-white'
+                    ? 'bg-[#123C35] dark:bg-[#D2AE75] text-[#F5F1E8] dark:text-[#122420]'
                     : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
                 }`}
               >
                 <p className="whitespace-pre-wrap">{msg.content}</p>
 
                 {msg.role === 'assistant' && msg.uncertain && (
-                  <div className="mt-3 pt-2.5 border-t border-amber-300/40 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                  <div className="mt-3 pt-2.5 border-t border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)] flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       Uncertainty warning: The document may not state this completely; verify with the issuing organization.
@@ -203,7 +203,7 @@ export default function ChatPage() {
                 )}
 
                 {msg.role === 'assistant' && (
-                  <p className="mt-2 text-[10px] font-mono text-[var(--accent-primary)]">
+                  <p className="mt-2 text-[10px] font-mono text-[var(--accent-gold-ink)]">
                     inferenceSource: {msg.inferenceSource.toUpperCase()}
                   </p>
                 )}
@@ -220,12 +220,12 @@ export default function ChatPage() {
           disabled={sending}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about deadlines, fees, eligibility..."
-          className="flex-1 min-w-0 min-h-[44px] px-3.5 sm:px-4 py-2.5 text-sm rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="flex-1 min-w-0 min-h-[44px] px-3.5 sm:px-4 py-2.5 text-sm rounded-xl input-luxe"
         />
         <button
           type="submit"
           disabled={sending || !input.trim()}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-settle whitespace-nowrap shrink-0"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl btn-primary text-xs font-semibold disabled:opacity-60 whitespace-nowrap shrink-0"
         >
           <Send className="w-3.5 h-3.5" />
           {sending ? 'Thinking...' : 'Ask'}

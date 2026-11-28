@@ -67,7 +67,7 @@ export default function SettingsPage() {
       </div>
 
       {savedNotice && (
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-3.5 text-xs text-[var(--status-success-text)] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{savedNotice}</span>
         </div>
@@ -76,7 +76,7 @@ export default function SettingsPage() {
       {/* Appearance & Workspace Preferences */}
       <section className="rounded-2xl surface-sheet p-5 sm:p-7 space-y-6">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
-          <Sliders className="w-4 h-4 text-[var(--accent-primary)]" />
+          <Sliders className="w-4 h-4 text-[var(--accent-gold-ink)]" />
           <h2 className="font-display text-base font-bold">Workspace &amp; Hybrid AI Preferences</h2>
         </div>
 
@@ -89,7 +89,7 @@ export default function SettingsPage() {
                 onClick={() => void updatePreferences({ theme: 'light' })}
                 className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md transition-settle ${
                   theme === 'light'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-[#FCFaf5] text-[#123C35] shadow-xs border border-[#D2AE75]/40'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -100,7 +100,7 @@ export default function SettingsPage() {
                 onClick={() => void updatePreferences({ theme: 'dark' })}
                 className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-md transition-settle ${
                   theme === 'dark'
-                    ? 'bg-[#1F2432] text-white shadow-xs'
+                    ? 'bg-[#123C35] text-[#D2AE75] shadow-xs border border-[#D2AE75]/35'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -121,7 +121,7 @@ export default function SettingsPage() {
                   defaultInferenceMode: e.target.value as HybridInferenceMode,
                 })
               }
-              className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+              className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg input-luxe"
             >
               <option value="prefer_on_device">Prefer On-Device (Auto Cloud Fallback)</option>
               <option value="only_on_device">Only On-Device (Strict Local)</option>
@@ -142,7 +142,7 @@ export default function SettingsPage() {
                   preferredLanguage: e.target.value as SupportedLanguage,
                 })
               }
-              className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+              className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg input-luxe"
             >
               {remoteConfig.supportedLanguages.map((lang) => (
                 <option key={lang} value={lang}>
@@ -167,7 +167,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={preferences.autoSaveToFirestore}
               onChange={(e) => void updatePreferences({ autoSaveToFirestore: e.target.checked })}
-              className="w-5 h-5 mt-0.5 sm:mt-0 accent-[#4338CA] dark:accent-[#6366F1] shrink-0"
+              className="w-5 h-5 mt-0.5 sm:mt-0 accent-[#123C35] dark:accent-[#D2AE75] shrink-0"
             />
           </label>
 
@@ -184,7 +184,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={preferences.saveExtractedText}
               onChange={(e) => void updatePreferences({ saveExtractedText: e.target.checked })}
-              className="w-5 h-5 mt-0.5 sm:mt-0 accent-[#4338CA] dark:accent-[#6366F1] shrink-0"
+              className="w-5 h-5 mt-0.5 sm:mt-0 accent-[#123C35] dark:accent-[#D2AE75] shrink-0"
             />
           </label>
 
@@ -202,7 +202,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={revokeCloudConsent}
-                className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-lg btn-secondary text-xs font-medium whitespace-nowrap"
               >
                 Revoke Consent
               </button>
@@ -210,7 +210,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={grantCloudConsent}
-                className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-lg btn-secondary text-xs font-medium whitespace-nowrap"
               >
                 Grant for Session
               </button>
@@ -238,13 +238,13 @@ export default function SettingsPage() {
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-lg input-luxe"
               />
             </div>
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               <button
                 type="submit"
-                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 transition-settle"
+                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
               >
                 <Save className="w-3.5 h-3.5" />
                 Save Name
@@ -252,7 +252,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => void handleResetPassword()}
-                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-subtle)] transition-settle"
+                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-secondary text-xs font-medium"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 Send Password Reset
@@ -267,13 +267,13 @@ export default function SettingsPage() {
         <section className="rounded-2xl surface-sheet p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
             <h2 className="font-display text-sm font-bold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[var(--status-success-text)] shrink-0" />
               Firebase App Check
             </h2>
             <button
               type="button"
               onClick={() => void refreshAppCheck()}
-              className="min-h-[36px] px-2 text-xs font-medium text-[var(--accent-primary)] hover:underline shrink-0"
+              className="min-h-[36px] px-2 text-xs font-medium text-[var(--accent-ink)] hover:underline shrink-0"
             >
               Verify Token
             </button>
@@ -306,7 +306,7 @@ export default function SettingsPage() {
               type="button"
               disabled={refreshingRc}
               onClick={() => void handleRefreshRc()}
-              className="min-h-[36px] px-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline shrink-0"
+              className="min-h-[36px] px-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-ink)] hover:underline shrink-0"
             >
               <RefreshCw className={`w-3 h-3 ${refreshingRc ? 'animate-spin' : ''}`} />
               Fetch

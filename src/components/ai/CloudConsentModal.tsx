@@ -8,7 +8,7 @@ export function CloudConsentModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C1714]/70 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-consent-title"
@@ -16,7 +16,7 @@ export function CloudConsentModal() {
       <div className="max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl surface-sheet p-5 sm:p-7">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-900 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/45 text-[var(--accent-gold-ink)] flex items-center justify-center shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
@@ -46,7 +46,7 @@ export function CloudConsentModal() {
 
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-xs space-y-2">
             <p className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <Lock className="w-3.5 h-3.5 text-[var(--accent-gold-ink)]" />
               Session Privacy &amp; Routing Guarantees
             </p>
             <ul className="space-y-1.5 text-[var(--text-secondary)]">
@@ -69,7 +69,7 @@ export function CloudConsentModal() {
           <button
             type="button"
             onClick={() => pendingConsent.resolve('cancel')}
-            className="w-full sm:w-auto min-h-[42px] px-4 py-2 text-xs font-medium rounded-lg border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap text-center"
+            className="btn-secondary w-full sm:w-auto min-h-[42px] px-4 py-2 text-xs font-medium rounded-lg whitespace-nowrap text-center"
           >
             Cancel
           </button>
@@ -77,7 +77,7 @@ export function CloudConsentModal() {
             <button
               type="button"
               onClick={() => pendingConsent.resolve('local_only')}
-              className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-settle whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)] hover:opacity-90 transition-settle whitespace-nowrap"
             >
               <Cpu className="w-3.5 h-3.5" />
               Try On-Device Only
@@ -86,7 +86,7 @@ export function CloudConsentModal() {
           <button
             type="button"
             onClick={() => pendingConsent.resolve('cloud')}
-            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white hover:opacity-90 transition-settle whitespace-nowrap"
+            className="btn-primary w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg whitespace-nowrap"
           >
             <Cloud className="w-3.5 h-3.5" />
             Allow Cloud AI for Session

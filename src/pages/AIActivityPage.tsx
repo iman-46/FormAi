@@ -36,7 +36,7 @@ export default function AIActivityPage() {
           type="button"
           disabled={deviceModelState.status === 'downloading'}
           onClick={() => void triggerDeviceModelInit()}
-          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-settle whitespace-nowrap shrink-0"
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-60 whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           {deviceModelState.status === 'downloading'
@@ -52,7 +52,7 @@ export default function AIActivityPage() {
         <div className="rounded-2xl surface-sheet p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <h2 className="font-display text-sm font-bold flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Cpu className="w-4 h-4 text-[var(--status-success-text)] shrink-0" />
               On-Device Model (Chrome Prompt API)
             </h2>
             <span className="font-mono text-xs uppercase text-[var(--text-muted)] shrink-0">
@@ -78,7 +78,7 @@ export default function AIActivityPage() {
           </dl>
 
           {deviceModelState.errorMessage && (
-            <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-xl p-3.5 leading-relaxed">
+            <p className="text-xs text-[var(--status-warning-text)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-xl p-3.5 leading-relaxed">
               {deviceModelState.errorMessage}
             </p>
           )}
@@ -87,10 +87,10 @@ export default function AIActivityPage() {
         <div className="rounded-2xl surface-sheet p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <h2 className="font-display text-sm font-bold flex items-center gap-2">
-              <Cloud className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <Cloud className="w-4 h-4 text-[var(--accent-gold-ink)] shrink-0" />
               Cloud Fallback (Firebase AI Logic)
             </h2>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--status-success-text)] shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" /> Configured
             </span>
           </div>
@@ -115,7 +115,7 @@ export default function AIActivityPage() {
       {/* Unified Recorded Metrics Strip */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--border-hairline)] grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden">
         <div className="bg-[var(--bg-surface)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+          <div className="flex items-center gap-2 text-xs text-[var(--status-success-text)] font-medium">
             <Cpu className="w-4 h-4 shrink-0" />
             <span>Local Inferences</span>
           </div>
@@ -123,7 +123,7 @@ export default function AIActivityPage() {
         </div>
 
         <div className="bg-[var(--bg-surface)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-xs text-[var(--accent-primary)] font-medium">
+          <div className="flex items-center gap-2 text-xs text-[var(--accent-gold-ink)] font-medium">
             <Cloud className="w-4 h-4 shrink-0" />
             <span>Cloud Inferences</span>
           </div>
@@ -131,7 +131,7 @@ export default function AIActivityPage() {
         </div>
 
         <div className="bg-[var(--bg-surface)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
+          <div className="flex items-center gap-2 text-xs text-[var(--status-warning-text)] font-medium">
             <ArrowLeftRight className="w-4 h-4 shrink-0" />
             <span>Automatic Fallbacks</span>
           </div>
@@ -139,7 +139,7 @@ export default function AIActivityPage() {
         </div>
 
         <div className="bg-[var(--bg-surface)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-400 font-medium">
+          <div className="flex items-center gap-2 text-xs text-[var(--status-danger-text)] font-medium">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>Failed Operations</span>
           </div>
@@ -172,11 +172,11 @@ export default function AIActivityPage() {
                     </span>
                     <span className="font-mono text-[11px] font-semibold">
                       {log.inferenceSource === 'on_device' ? (
-                        <span className="text-emerald-700 dark:text-emerald-400">ON_DEVICE</span>
+                        <span className="text-[var(--status-success-text)]">ON_DEVICE</span>
                       ) : log.inferenceSource === 'error' ? (
-                        <span className="text-rose-600 dark:text-rose-400">ERROR</span>
+                        <span className="text-[var(--status-danger-text)]">ERROR</span>
                       ) : (
-                        <span className="text-[var(--accent-primary)]">IN_CLOUD</span>
+                        <span className="text-[var(--accent-gold-ink)]">IN_CLOUD</span>
                       )}
                     </span>
                   </div>
@@ -221,11 +221,11 @@ export default function AIActivityPage() {
                       </td>
                       <td className="py-3 pr-4 font-mono font-semibold">
                         {log.inferenceSource === 'on_device' ? (
-                          <span className="text-emerald-700 dark:text-emerald-400">ON_DEVICE</span>
+                          <span className="text-[var(--status-success-text)]">ON_DEVICE</span>
                         ) : log.inferenceSource === 'error' ? (
-                          <span className="text-rose-600 dark:text-rose-400">ERROR</span>
+                          <span className="text-[var(--status-danger-text)]">ERROR</span>
                         ) : (
-                          <span className="text-[var(--accent-primary)]">IN_CLOUD</span>
+                          <span className="text-[var(--accent-gold-ink)]">IN_CLOUD</span>
                         )}
                       </td>
                       <td className="py-3 pr-4 text-[var(--text-secondary)]">

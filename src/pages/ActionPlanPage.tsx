@@ -52,7 +52,7 @@ export default function ActionPlanPage() {
         <p className="text-sm font-semibold mb-2">Select or upload a document first</p>
         <Link
           to="/upload"
-          className="inline-flex px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+          className="inline-flex px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
         >
           Upload Document
         </Link>
@@ -159,7 +159,7 @@ export default function ActionPlanPage() {
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold hover:bg-[var(--bg-subtle)] transition-settle whitespace-nowrap"
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg btn-secondary text-xs font-semibold whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Task
@@ -168,7 +168,7 @@ export default function ActionPlanPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-settle whitespace-nowrap"
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-60 whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             {generating ? 'Generating...' : tasks.length > 0 ? 'Regenerate' : 'Generate Plan'}
@@ -184,13 +184,13 @@ export default function ActionPlanPage() {
               <span className="font-medium text-[var(--text-secondary)]">
                 {completedCount} of {tasks.length} steps completed
               </span>
-              <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono font-semibold text-[var(--status-success-text)]">
                 {pct}%
               </span>
             </div>
             <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
               <div
-                className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-200"
+                className="h-full bg-[#123C35] dark:bg-[#D2AE75] transition-all duration-200"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -222,7 +222,7 @@ export default function ActionPlanPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -243,7 +243,7 @@ export default function ActionPlanPage() {
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="e.g., Obtain notarized copy of transcript"
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg input-luxe"
               />
             </div>
             <div>
@@ -251,7 +251,7 @@ export default function ActionPlanPage() {
               <select
                 value={newPriority}
                 onChange={(e) => setNewPriority(e.target.value as TaskPriority)}
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg input-luxe"
               >
                 <option value="high">High</option>
                 <option value="medium">Medium</option>
@@ -267,7 +267,7 @@ export default function ActionPlanPage() {
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Additional details or notes"
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg input-luxe"
               />
             </div>
             <div>
@@ -277,7 +277,7 @@ export default function ActionPlanPage() {
                 value={newDeadline}
                 onChange={(e) => setNewDeadline(e.target.value)}
                 placeholder="e.g., March 18, 2027"
-                className="w-full px-3.5 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                className="w-full px-3.5 py-2 text-sm rounded-lg input-luxe"
               />
             </div>
           </div>
@@ -285,13 +285,13 @@ export default function ActionPlanPage() {
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="px-4 py-2 rounded-lg border border-[var(--border-hairline)] text-xs font-medium hover:bg-[var(--bg-subtle)]"
+              className="px-4 py-2 rounded-lg btn-secondary text-xs font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#111318] dark:bg-[#4F46E5] text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-lg btn-primary text-xs font-semibold"
             >
               Save Task
             </button>
@@ -323,12 +323,12 @@ export default function ActionPlanPage() {
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      className="sm:col-span-2 px-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                      className="sm:col-span-2 px-3 py-2 text-sm rounded-lg input-luxe"
                     />
                     <select
                       value={editPriority}
                       onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
-                      className="px-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                      className="px-3 py-2 text-sm rounded-lg input-luxe"
                     >
                       <option value="high">High</option>
                       <option value="medium">Medium</option>
@@ -341,28 +341,28 @@ export default function ActionPlanPage() {
                       value={editDesc}
                       onChange={(e) => setEditDesc(e.target.value)}
                       placeholder="Description"
-                      className="sm:col-span-2 px-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                      className="sm:col-span-2 px-3 py-2 text-sm rounded-lg input-luxe"
                     />
                     <input
                       type="text"
                       value={editDeadline}
                       onChange={(e) => setEditDeadline(e.target.value)}
                       placeholder="Deadline"
-                      className="px-3 py-2 text-sm rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                      className="px-3 py-2 text-sm rounded-lg input-luxe"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] text-xs"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg btn-secondary text-xs"
                     >
                       <X className="w-3.5 h-3.5" /> Cancel
                     </button>
                     <button
                       type="button"
                       onClick={() => void saveEdit(task)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg btn-primary text-xs font-semibold"
                     >
                       <Check className="w-3.5 h-3.5" /> Save
                     </button>
@@ -374,10 +374,10 @@ export default function ActionPlanPage() {
                     type="button"
                     onClick={() => void toggleTaskCompletion(activeDoc.id, task.id, !task.completed)}
                     aria-label={task.completed ? 'Mark task incomplete' : 'Mark task complete'}
-                    className="mt-0.5 text-[var(--text-muted)] hover:text-[var(--accent-primary)] shrink-0 transition-settle"
+                    className="mt-0.5 text-[var(--text-muted)] hover:text-[var(--accent-ink)] shrink-0 transition-settle"
                   >
                     {task.completed ? (
-                      <CheckSquare className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                      <CheckSquare className="w-5 h-5 text-[var(--status-success-text)]" />
                     ) : (
                       <Square className="w-5 h-5" />
                     )}
@@ -392,9 +392,9 @@ export default function ActionPlanPage() {
                       <span
                         className={`font-medium capitalize ${
                           task.priority === 'high'
-                            ? 'text-rose-600 dark:text-rose-400'
+                            ? 'text-[var(--status-danger-text)]'
                             : task.priority === 'medium'
-                              ? 'text-amber-600 dark:text-amber-400'
+                              ? 'text-[var(--status-warning-text)]'
                               : 'text-[var(--text-muted)]'
                         }`}
                       >
@@ -440,7 +440,7 @@ export default function ActionPlanPage() {
                       type="button"
                       onClick={() => void removeTask(activeDoc.id, task.id)}
                       aria-label="Delete task"
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-settle"
+                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] transition-settle"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
