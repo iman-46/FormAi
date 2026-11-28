@@ -50,6 +50,11 @@ function normalizeSiteKey(raw: unknown): string {
   if (/^((MY|YOUR|REPLACE|PLACEHOLDER|ENTER|TODO)[_-]|<.*>)/i.test(trimmed)) {
     return '';
   }
+  // Valid reCAPTCHA Enterprise site keys are URL-safe alphanumeric/dash/underscore tokens (~40 chars),
+  // never JS code snippets, whitespace, quotes, or punctuation.
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(trimmed)) {
+    return '';
+  }
   return trimmed;
 }
 

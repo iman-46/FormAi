@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Cloud, AlertTriangle, MessageSquareText, AlertCircle } from 'lucide-react';
+import {
+  Send,
+  Cloud,
+  Cpu,
+  ShieldCheck,
+  AlertTriangle,
+  MessageSquareText,
+  AlertCircle,
+  Loader2,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { useHybridRunner } from '../hooks/useHybridRunner';
 import { askDocumentQuestion } from '../services/hybridAIService';
+import { OFFLINE_MODEL_ID } from '../services/localAiEngine';
 import type { ChatMessage } from '../types';
 
 const SUGGESTED_QUESTIONS = [
@@ -16,12 +26,29 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export default function ChatPage() {
-  const { user, activeDoc, chatMessages, remoteConfig, appendChatMessage } = useApp();
+  const {
+    user,
+    isOnline,
+    activeDoc,
+    chatMessages,
+    preferences,
+    updatePreferences,
+    offlineModelState,
+    remoteConfig,
+    appendChatMessage,
+  } = useApp();
   const { executeTrackedTask } = useHybridRunner();
 
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const localReady = offlineModelState.verified && offlineModelState.status === 'ready';
+  const willUseLocal =
+    !isOnline ||
+    Boolean(preferences.preferLocalWhenConnected) ||
+    preferences.defaultInferenceMode === 'only_on_device';
 
   if (!activeDoc) {
     return (
@@ -47,6 +74,7 @@ export default function ChatPage() {
 
     setError(null);
     setSending(true);
+    setStreamingText('');
     setInput('');
 
     const uid = user?.uid || 'guest';
@@ -70,16 +98,18 @@ export default function ChatPage() {
         operation: 'chat',
         docId: activeDoc.id,
         docTitle: activeDoc.title,
-        requestedMode: 'only_in_cloud',
-        requiresCloud: true,
-        consentReason: `Multi-turn Ask Your Document Q&A uses Firebase AI Logic Cloud inference (${remoteConfig.cloudModelId}) because on-device Chrome models only support single-turn prompts.`,
-        run: async () => {
+        requestedMode: willUseLocal ? 'only_on_device' : preferences.defaultInferenceMode,
+        consentReason: `Ask Your Document Q&A on "${activeDoc.title}" uses Cloud Gemini (${remoteConfig.cloudModelId}) when online, or runs locally offline via ${OFFLINE_MODEL_ID}.`,
+        run: async (effectiveMode) => {
           const out = await askDocumentQuestion({
+            docId: activeDoc.id,
             documentTitle: activeDoc.title,
             documentText: activeDoc.extractedText || '',
             history: historySnapshot,
             question: trimmed,
+            mode: effectiveMode,
             remoteConfig,
+            onToken: (partial) => setStreamingText(partial),
           });
           return { data: out, meta: out.meta };
         },
@@ -107,6 +137,7 @@ export default function ChatPage() {
       setError(err instanceof Error ? err.message : 'Unable to answer question.');
     } finally {
       setSending(false);
+      setStreamingText('');
     }
   };
 
@@ -124,16 +155,66 @@ export default function ChatPage() {
             Ask Your Document
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Multi-turn grounded Q&amp;A powered by Cloud Gemini via Firebase AI Logic (
-            <span className="font-mono">{remoteConfig.cloudModelId}</span>).
+            {willUseLocal ? (
+              <>
+                Local RAG grounded Q&amp;A powered by{' '}
+                <span className="font-mono">{OFFLINE_MODEL_ID}</span> on-device (
+                {offlineModelState.backend !== 'none'
+                  ? offlineModelState.backend.toUpperCase()
+                  : 'WebGPU / WASM'}
+                ).
+              </>
+            ) : (
+              <>
+                Multi-turn grounded Q&amp;A powered by Cloud Gemini via Firebase AI Logic (
+                <span className="font-mono">{remoteConfig.cloudModelId}</span>).
+              </>
+            )}
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] text-xs font-mono text-[var(--accent-gold-ink)] shrink-0">
-          <Cloud className="w-3.5 h-3.5" />
-          CLOUD CHAT SESSION
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isOnline && localReady && (
+            <button
+              type="button"
+              onClick={() =>
+                void updatePreferences({
+                  preferLocalWhenConnected: !preferences.preferLocalWhenConnected,
+                })
+              }
+              className="min-h-[36px] px-3 py-1.5 rounded-lg btn-secondary text-xs font-medium"
+            >
+              {preferences.preferLocalWhenConnected ? 'Switch to Cloud Gemini' : 'Use Local AI'}
+            </button>
+          )}
+
+          {willUseLocal ? (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-xs font-mono text-[var(--status-success-text)] shrink-0">
+              <Cpu className="w-3.5 h-3.5" />
+              LOCAL RAG · ON DEVICE
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] text-xs font-mono text-[var(--accent-gold-ink)] shrink-0">
+              <Cloud className="w-3.5 h-3.5" />
+              ONLINE AI · GEMINI
+            </div>
+          )}
         </div>
       </div>
+
+      {willUseLocal && (
+        <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/65 px-4 py-2.5 text-xs text-[var(--status-success-text)] flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            Local AI — Your data stays on this device
+          </span>
+          {!localReady && (
+            <Link to="/settings#offline-ai" className="underline font-semibold">
+              Download Offline AI Model in Settings
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Suggested Questions */}
       <div className="flex overflow-x-auto sm:flex-wrap pb-1.5 sm:pb-0 gap-2 no-scrollbar">
@@ -151,65 +232,90 @@ export default function ChatPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+          {!localReady && (
+            <Link to="/settings#offline-ai" className="underline font-semibold shrink-0">
+              Model Manager
+            </Link>
+          )}
         </div>
       )}
 
       {/* Conversation Thread */}
       <div className="rounded-2xl surface-sheet p-4 sm:p-6 min-h-[280px] sm:min-h-[400px] max-h-[52vh] sm:max-h-[560px] overflow-y-auto space-y-4 sm:space-y-5">
-        {chatMessages.length === 0 ? (
+        {chatMessages.length === 0 && !sending ? (
           <div className="py-12 sm:py-20 text-center">
             <div className="w-11 h-11 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-center mx-auto mb-3.5">
               <MessageSquareText className="w-5 h-5 text-[var(--accent-ink)]" />
             </div>
             <p className="text-sm font-semibold mb-1">Ask anything about "{activeDoc.title}"</p>
             <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-              Answers are grounded strictly in the extracted document text, include section citations, and warn you when details are missing.
+              Answers are grounded strictly in the extracted document passages, include page or section references, and warn you when details are missing — online or offline.
             </p>
           </div>
         ) : (
-          chatMessages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-            >
+          <>
+            {chatMessages.map((msg) => (
               <div
-                className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                  msg.role === 'user'
-                    ? 'bg-[#123C35] dark:bg-[#D2AE75] text-[#F5F1E8] dark:text-[#122420]'
-                    : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
-                }`}
+                key={msg.id}
+                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                <div
+                  className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'bg-[#123C35] dark:bg-[#D2AE75] text-[#F5F1E8] dark:text-[#122420]'
+                      : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
 
-                {msg.role === 'assistant' && msg.uncertain && (
-                  <div className="mt-3 pt-2.5 border-t border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)] flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  {msg.role === 'assistant' && msg.uncertain && (
+                    <div className="mt-3 pt-2.5 border-t border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)] flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Uncertainty warning: The document may not state this completely; verify with the issuing organization.
+                      </span>
+                    </div>
+                  )}
+
+                  {msg.role === 'assistant' && msg.citations && msg.citations.length > 0 && (
+                    <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] text-[11px] text-[var(--text-muted)] space-y-1">
+                      <p className="font-semibold text-[var(--text-secondary)]">Document references:</p>
+                      {msg.citations.map((c, idx) => (
+                        <p key={idx}>• {c}</p>
+                      ))}
+                    </div>
+                  )}
+
+                  {msg.role === 'assistant' && (
+                    <p className="mt-2 text-[10px] font-mono text-[var(--accent-gold-ink)]">
+                      inferenceSource: {msg.inferenceSource.toUpperCase()}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {sending && (
+              <div className="flex flex-col items-start">
+                <div className="max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] mb-1.5 font-mono">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-gold-ink)]" />
                     <span>
-                      Uncertainty warning: The document may not state this completely; verify with the issuing organization.
+                      {willUseLocal
+                        ? 'Local AI — Generating response on your device...'
+                        : 'Querying Firebase AI Logic...'}
                     </span>
                   </div>
-                )}
-
-                {msg.role === 'assistant' && msg.citations && msg.citations.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] text-[11px] text-[var(--text-muted)] space-y-1">
-                    <p className="font-semibold text-[var(--text-secondary)]">Document references:</p>
-                    {msg.citations.map((c, idx) => (
-                      <p key={idx}>• {c}</p>
-                    ))}
-                  </div>
-                )}
-
-                {msg.role === 'assistant' && (
-                  <p className="mt-2 text-[10px] font-mono text-[var(--accent-gold-ink)]">
-                    inferenceSource: {msg.inferenceSource.toUpperCase()}
-                  </p>
-                )}
+                  {streamingText && <p className="whitespace-pre-wrap">{streamingText}</p>}
+                </div>
               </div>
-            </div>
-          ))
+            )}
+          </>
         )}
       </div>
 

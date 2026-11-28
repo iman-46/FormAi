@@ -30,7 +30,7 @@ function RouteLoader({ message = 'Loading view...' }: { message?: string }) {
 }
 
 function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
-  const { user, authLoading, documents } = useApp();
+  const { user, authLoading, documents, offlineModelState } = useApp();
 
   if (authLoading) {
     return (
@@ -41,10 +41,11 @@ function ProtectedWorkspace({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Allow seamless competition demo walkthrough when demo docs are loaded in-session,
-  // while protecting unauthenticated direct visits to private workspace routes.
-  const hasDemoActive = documents.some((d) => d.isDemo);
-  if (!user && !hasDemoActive) {
+  // Allow seamless local/offline workspace access when local documents or the downloaded offline AI model are present,
+  // while redirecting fresh unauthenticated direct visits to /auth.
+  const hasLocalWorkspace =
+    documents.length > 0 || offlineModelState.status === 'ready';
+  if (!user && !hasLocalWorkspace) {
     return <Navigate to="/auth" replace />;
   }
 

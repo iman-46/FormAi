@@ -36,6 +36,7 @@ import {
   saveAiActivityLog,
   subscribeComparisons,
   saveDocumentComparison,
+  setFirestoreNetworkEnabled,
 } from '../firebase/firestore';
 import {
   createDemoAddendumRecord,
@@ -54,6 +55,16 @@ import {
 import { getIsOnline, useOnlineStatus } from '../platform/network';
 import { subscribeAppResume } from '../platform/appLifecycle';
 import { platformStorage } from '../platform/storage';
+import { localDocumentStore } from '../services/localDocumentStore';
+import { chunkDocumentText } from '../services/localRagService';
+import {
+  deleteOfflineModel,
+  downloadAndVerifyOfflineModel,
+  getOfflineModelState,
+  refreshOfflineModelStatus,
+  subscribeOfflineModelState,
+  unloadOfflineModelMemory,
+} from '../services/localAiEngine';
 import type {
   AIStatusState,
   ActionTask,
@@ -64,6 +75,7 @@ import type {
   DeviceModelState,
   DocumentComparison,
   HybridInferenceMode,
+  OfflineModelState,
   RemoteConfigSettings,
   RequirementItem,
   RequirementStatus,
@@ -98,6 +110,11 @@ interface AppContextValue {
   refreshAppCheck: () => Promise<AppCheckState>;
   deviceModelState: DeviceModelState;
   triggerDeviceModelInit: () => Promise<DeviceModelState>;
+  offlineModelState: OfflineModelState;
+  downloadOfflineModel: (preferredBackend?: 'auto' | 'webgpu' | 'wasm') => Promise<OfflineModelState>;
+  removeOfflineModel: () => Promise<OfflineModelState>;
+  releaseOfflineModelMemory: () => Promise<void>;
+  refreshOfflineModel: () => Promise<OfflineModelState>;
   aiStatus: AIStatusState;
   aiStatusDetail: string;
   setAiProcessingState: (status: AIStatusState, detail: string) => void;
@@ -172,6 +189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     userId: 'guest',
     theme,
     defaultInferenceMode: 'prefer_on_device',
+    preferLocalWhenConnected: false,
     preferredLanguage: 'Simple English',
     autoSaveToFirestore: true,
     saveExtractedText: true,
@@ -194,6 +212,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   });
 
+  const [offlineModelState, setOfflineModelState] = useState<OfflineModelState>(() =>
+    getOfflineModelState()
+  );
+
   const [aiStatus, setAiStatus] = useState<AIStatusState>('IDLE');
   const [aiStatusDetail, setAiStatusDetail] = useState<string>('Ready for hybrid inference.');
 
@@ -211,6 +233,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [scannedPreviews, setScannedPreviews] = useState<Record<string, string>>({});
 
   const canSyncFirestore = Boolean(user && user.emailVerified && preferences.autoSaveToFirestore);
+  const ownerKey = user?.uid || 'guest';
 
   // Sync HTML .dark class and Android/PWA theme-color meta tag
   useEffect(() => {
@@ -228,15 +251,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
-  // Subscribe to App Check & fetch Remote Config on boot
+  // Subscribe to App Check, Offline Model Cache status, & fetch Remote Config on boot (never auto-downloads weights)
   useEffect(() => {
     const unsubAppCheck = subscribeAppCheckState(setAppCheckState);
+    const unsubOfflineModel = subscribeOfflineModelState(setOfflineModelState);
+    void refreshOfflineModelStatus();
+
     if (getIsOnline()) {
       void fetchRemoteConfigSettings().then((rc) => {
         setRemoteConfig(rc);
       });
     }
-    return unsubAppCheck;
+    return () => {
+      unsubAppCheck();
+      unsubOfflineModel();
+    };
   }, []);
 
   // Execute queued mutations safely against Firestore
@@ -304,6 +333,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  // Sync Firestore transport with browser online/offline state & flush queued writes on reconnect
+  useEffect(() => {
+    void setFirestoreNetworkEnabled(isOnline);
+  }, [isOnline]);
+
   // Flush queued writes automatically when connectivity returns or PWA resumes
   useEffect(() => {
     if (!user || !user.emailVerified) return;
@@ -323,27 +357,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return unsubResume;
   }, [flushSyncQueueForUser, isOnline, user]);
 
+  // Hydrate workspace immediately from local IndexedDB (ensures full offline persistence across reloads)
+  const hydrateLocalOwner = useCallback(async (targetOwner: string) => {
+    try {
+      const localData = await localDocumentStore.hydrateOwner(targetOwner);
+      if (localData.preferences) {
+        setPreferences(localData.preferences);
+        if (localData.preferences.theme) {
+          setTheme(localData.preferences.theme);
+        }
+      }
+      setDocuments((prev) => (prev.length > 0 ? prev : localData.documents));
+      if (localData.documents.length > 0) {
+        setActiveDocId((curr) => curr || localData.documents[0].id);
+        for (const docItem of localData.documents) {
+          if (docItem.extractedText) {
+            const existingChunks = await localDocumentStore.getChunks(docItem.id);
+            if (existingChunks.length === 0) {
+              await localDocumentStore.saveChunks(
+                docItem.id,
+                chunkDocumentText(docItem.id, docItem.extractedText)
+              );
+            }
+          }
+        }
+      }
+      setAllTasksByDoc((prev) =>
+        Object.keys(prev).length > 0 ? prev : localData.allTasksByDoc
+      );
+      setAllRequirementsByDoc((prev) =>
+        Object.keys(prev).length > 0 ? prev : localData.allRequirementsByDoc
+      );
+      setAllDeadlinesByDoc((prev) =>
+        Object.keys(prev).length > 0 ? prev : localData.allDeadlinesByDoc
+      );
+      setChatsByDoc((prev) =>
+        Object.keys(prev).length > 0 ? prev : localData.chatsByDoc
+      );
+      setAiLogs((prev) => (prev.length > 0 ? prev : localData.aiLogs));
+      setComparisons((prev) => (prev.length > 0 ? prev : localData.comparisons));
+    } catch {
+      // Non-fatal if IndexedDB is blocked
+    }
+  }, []);
+
   // Auth subscription & profile/preferences hydration
   useEffect(() => {
+    void hydrateLocalOwner('guest');
+
     const unsub = subscribeToAuthState(async (nextUser) => {
       setUser(nextUser);
-      setAuthLoading(false);
 
       if (!nextUser) {
-        setDocuments([]);
-        setActiveDocId(null);
-        setAllTasksByDoc({});
-        setAllRequirementsByDoc({});
-        setAllDeadlinesByDoc({});
-        setChatsByDoc({});
-        setAiLogs([]);
-        setComparisons([]);
+        try {
+          const guestData = await localDocumentStore.hydrateOwner('guest');
+          setDocuments(guestData.documents);
+          setActiveDocId(guestData.documents[0]?.id ?? null);
+          setAllTasksByDoc(guestData.allTasksByDoc);
+          setAllRequirementsByDoc(guestData.allRequirementsByDoc);
+          setAllDeadlinesByDoc(guestData.allDeadlinesByDoc);
+          setChatsByDoc(guestData.chatsByDoc);
+          setAiLogs(guestData.aiLogs);
+          setComparisons(guestData.comparisons);
+          if (guestData.preferences) {
+            setPreferences(guestData.preferences);
+          }
+        } catch {
+          // Non-fatal if IndexedDB is blocked
+        }
         setSyncQueue([]);
         setFirestoreSyncError(null);
+        setAuthLoading(false);
         return;
       }
 
+      await hydrateLocalOwner(nextUser.uid);
       setSyncQueue(loadOfflineQueue(nextUser.uid));
+      setAuthLoading(false);
 
       if (nextUser.emailVerified) {
         try {
@@ -355,20 +445,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               photoURL: nextUser.photoURL || undefined,
             });
           }
-          const savedPrefs = await fetchUserPreferences(nextUser.uid);
+          const savedPrefs = getIsOnline() ? await fetchUserPreferences(nextUser.uid) : null;
           if (savedPrefs) {
-            setPreferences(savedPrefs);
+            setPreferences((curr) => ({ ...curr, ...savedPrefs }));
             setTheme(savedPrefs.theme);
+            await localDocumentStore.savePreferences(nextUser.uid, savedPrefs);
           } else if (getIsOnline()) {
             const initialPrefs: UserPreferences = {
               userId: nextUser.uid,
               theme,
               defaultInferenceMode: remoteConfig.defaultInferenceMode,
+              preferLocalWhenConnected: preferences.preferLocalWhenConnected ?? false,
               preferredLanguage: 'Simple English',
               autoSaveToFirestore: true,
               saveExtractedText: true,
             };
             setPreferences(initialPrefs);
+            await localDocumentStore.savePreferences(nextUser.uid, initialPrefs);
             await saveUserPreferences(initialPrefs);
           }
           setFirestoreSyncError(null);
@@ -393,8 +486,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       user.uid,
       (remotePrefs) => {
         if (remotePrefs) {
-          setPreferences(remotePrefs);
+          setPreferences((prev) => ({ ...prev, ...remotePrefs }));
           setTheme(remotePrefs.theme);
+          void localDocumentStore.savePreferences(user.uid, remotePrefs);
         }
       },
       (err) => {
@@ -407,10 +501,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubDocs = subscribeUserDocuments(
       user.uid,
       (docs) => {
-        setDocuments(docs);
+        if (docs.length === 0 && !getIsOnline()) return;
+        setDocuments((prev) => {
+          // Keep any locally added offline documents that have not yet synced
+          const remoteIds = new Set(docs.map((d) => d.id));
+          const localOnly = prev.filter((d) => !remoteIds.has(d.id));
+          const merged = [...localOnly, ...docs];
+          for (const d of merged) {
+            void localDocumentStore.saveDocument(user.uid, d);
+            if (d.extractedText) {
+              void localDocumentStore.saveChunks(d.id, chunkDocumentText(d.id, d.extractedText));
+            }
+          }
+          return merged;
+        });
         setActiveDocId((curr) => {
           if (curr && docs.some((d) => d.id === curr)) return curr;
-          return docs[0]?.id ?? null;
+          return curr || docs[0]?.id || null;
         });
         setFirestoreSyncError(null);
       },
@@ -423,7 +530,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const unsubLogs = subscribeAiLogs(
       user.uid,
-      (logs) => setAiLogs(logs),
+      (logs) => {
+        if (logs.length === 0 && !getIsOnline()) return;
+        setAiLogs(logs);
+        void localDocumentStore.saveLogs(user.uid, logs);
+      },
       (err) => {
         if (!isLikelyOfflineOrNetworkError(err)) {
           setFirestoreSyncError(err.message);
@@ -433,7 +544,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const unsubComparisons = subscribeComparisons(
       user.uid,
-      (items) => setComparisons(items),
+      (items) => {
+        if (items.length === 0 && !getIsOnline()) return;
+        setComparisons(items);
+        void localDocumentStore.saveComparisons(user.uid, items);
+      },
       (err) => {
         if (!isLikelyOfflineOrNetworkError(err)) {
           setFirestoreSyncError(err.message);
@@ -457,25 +572,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       user.uid,
       activeDocId,
       'tasks',
-      (items) => setAllTasksByDoc((prev) => ({ ...prev, [activeDocId]: items }))
+      (items) => {
+        if (items.length === 0 && !getIsOnline()) return;
+        setAllTasksByDoc((prev) => ({ ...prev, [activeDocId]: items }));
+        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'tasks', items);
+      }
     );
     const unsubReqs = subscribeDocumentSubcollection<RequirementItem>(
       user.uid,
       activeDocId,
       'requirements',
-      (items) => setAllRequirementsByDoc((prev) => ({ ...prev, [activeDocId]: items }))
+      (items) => {
+        if (items.length === 0 && !getIsOnline()) return;
+        setAllRequirementsByDoc((prev) => ({ ...prev, [activeDocId]: items }));
+        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'requirements', items);
+      }
     );
     const unsubDeadlines = subscribeDocumentSubcollection<DeadlineEvent>(
       user.uid,
       activeDocId,
       'deadlines',
-      (items) => setAllDeadlinesByDoc((prev) => ({ ...prev, [activeDocId]: items }))
+      (items) => {
+        if (items.length === 0 && !getIsOnline()) return;
+        setAllDeadlinesByDoc((prev) => ({ ...prev, [activeDocId]: items }));
+        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'deadlines', items);
+      }
     );
     const unsubChats = subscribeDocumentSubcollection<ChatMessage>(
       user.uid,
       activeDocId,
       'chats',
-      (items) => setChatsByDoc((prev) => ({ ...prev, [activeDocId]: items }))
+      (items) => {
+        if (items.length === 0 && !getIsOnline()) return;
+        setChatsByDoc((prev) => ({ ...prev, [activeDocId]: items }));
+        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'chats', items);
+      }
     );
 
     return () => {
@@ -505,12 +636,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next: UserPreferences = {
         ...preferences,
         ...patch,
-        userId: user?.uid || 'guest',
+        userId: ownerKey,
       };
       setPreferences(next);
       if (patch.theme) {
         setTheme(patch.theme);
       }
+      await localDocumentStore.savePreferences(ownerKey, next);
       if (user && user.emailVerified) {
         const payload: OfflineMutationPayload = {
           type: 'save_preferences',
@@ -531,7 +663,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [preferences, queueMutation, user]
+    [ownerKey, preferences, queueMutation, user]
   );
 
   const toggleTheme = useCallback(() => {
@@ -567,6 +699,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     return result;
   }, [remoteConfig.cloudModelId]);
+
+  const downloadOfflineModel = useCallback(
+    async (preferredBackend: 'auto' | 'webgpu' | 'wasm' = 'auto') => {
+      setAiStatus('INITIALIZING');
+      setAiStatusDetail('Downloading Qwen2.5-0.5B (Q4) into browser storage...');
+      try {
+        const next = await downloadAndVerifyOfflineModel(preferredBackend);
+        if (next.verified && next.status === 'ready') {
+          setAiStatus('LOCAL_AI');
+          setAiStatusDetail(
+            `Offline AI ready (${next.backend.toUpperCase()}) — Your data stays on this device.`
+          );
+        } else if (next.errorMessage) {
+          setAiStatus('ERROR');
+          setAiStatusDetail(next.errorMessage);
+        }
+        return next;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Offline model download failed.';
+        setAiStatus('ERROR');
+        setAiStatusDetail(msg);
+        throw err;
+      }
+    },
+    []
+  );
+
+  const removeOfflineModel = useCallback(async () => {
+    const next = await deleteOfflineModel();
+    setAiStatus('IDLE');
+    setAiStatusDetail('Offline AI model removed from browser storage.');
+    return next;
+  }, []);
+
+  const releaseOfflineModelMemory = useCallback(async () => {
+    await unloadOfflineModelMemory();
+  }, []);
+
+  const refreshOfflineModel = useCallback(async () => {
+    return refreshOfflineModelStatus();
+  }, []);
 
   const setAiProcessingState = useCallback((status: AIStatusState, detail: string) => {
     setAiStatus(status);
@@ -613,11 +786,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       setActiveDocId(docItem.id);
 
-      if (canSyncFirestore && user) {
-        await saveWorkspaceDocument(user.uid, docItem, preferences.saveExtractedText);
+      await localDocumentStore.saveDocument(ownerKey, docItem);
+      if (docItem.extractedText) {
+        const chunks = chunkDocumentText(docItem.id, docItem.extractedText);
+        await localDocumentStore.saveChunks(docItem.id, chunks);
+      }
+
+      if (canSyncFirestore && user && getIsOnline()) {
+        try {
+          await saveWorkspaceDocument(user.uid, docItem, preferences.saveExtractedText);
+        } catch (err) {
+          if (!isLikelyOfflineOrNetworkError(err)) throw err;
+        }
       }
     },
-    [canSyncFirestore, user, preferences.saveExtractedText]
+    [canSyncFirestore, ownerKey, user, preferences.saveExtractedText]
   );
 
   const removeDocument = useCallback(
@@ -629,18 +812,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return remaining;
       });
-      if (user && user.emailVerified) {
+      await localDocumentStore.deleteDocument(ownerKey, docId);
+      if (user && user.emailVerified && getIsOnline()) {
         await deleteWorkspaceDocument(user.uid, docId);
       }
     },
-    [activeDocId, user]
+    [activeDocId, ownerKey, user]
   );
 
   const replaceActionPlan = useCallback(
     async (docId: string, newTasks: ActionTask[]) => {
       const existing = allTasksByDoc[docId] ?? [];
       setAllTasksByDoc((prev) => ({ ...prev, [docId]: newTasks }));
-      if (canSyncFirestore && user) {
+      await localDocumentStore.saveSubcollection(ownerKey, docId, 'tasks', newTasks);
+      if (canSyncFirestore && user && getIsOnline()) {
         for (const old of existing) {
           await fsDeleteTask(user.uid, docId, old.id);
         }
@@ -649,15 +834,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [allTasksByDoc, canSyncFirestore, user]
+    [allTasksByDoc, canSyncFirestore, ownerKey, user]
   );
 
   const addTask = useCallback(
     async (task: ActionTask) => {
-      setAllTasksByDoc((prev) => ({
-        ...prev,
-        [task.docId]: [...(prev[task.docId] ?? []), task],
-      }));
+      setAllTasksByDoc((prev) => {
+        const nextList = [...(prev[task.docId] ?? []), task];
+        void localDocumentStore.saveSubcollection(ownerKey, task.docId, 'tasks', nextList);
+        return { ...prev, [task.docId]: nextList };
+      });
       if (canSyncFirestore && user) {
         const payload: OfflineMutationPayload = { type: 'save_task', task };
         if (!getIsOnline()) {
@@ -675,15 +861,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const updateTask = useCallback(
     async (task: ActionTask) => {
-      setAllTasksByDoc((prev) => ({
-        ...prev,
-        [task.docId]: (prev[task.docId] ?? []).map((t) => (t.id === task.id ? task : t)),
-      }));
+      setAllTasksByDoc((prev) => {
+        const nextList = (prev[task.docId] ?? []).map((t) => (t.id === task.id ? task : t));
+        void localDocumentStore.saveSubcollection(ownerKey, task.docId, 'tasks', nextList);
+        return { ...prev, [task.docId]: nextList };
+      });
       if (canSyncFirestore && user) {
         const payload: OfflineMutationPayload = { type: 'save_task', task };
         if (!getIsOnline()) {
@@ -701,15 +888,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const toggleTaskCompletion = useCallback(
     async (docId: string, taskId: string, completed: boolean) => {
-      setAllTasksByDoc((prev) => ({
-        ...prev,
-        [docId]: (prev[docId] ?? []).map((t) => (t.id === taskId ? { ...t, completed } : t)),
-      }));
+      setAllTasksByDoc((prev) => {
+        const nextList = (prev[docId] ?? []).map((t) =>
+          t.id === taskId ? { ...t, completed } : t
+        );
+        void localDocumentStore.saveSubcollection(ownerKey, docId, 'tasks', nextList);
+        return { ...prev, [docId]: nextList };
+      });
       if (canSyncFirestore && user) {
         const payload: OfflineMutationPayload = {
           type: 'toggle_task',
@@ -732,15 +922,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const removeTask = useCallback(
     async (docId: string, taskId: string) => {
-      setAllTasksByDoc((prev) => ({
-        ...prev,
-        [docId]: (prev[docId] ?? []).filter((t) => t.id !== taskId),
-      }));
+      setAllTasksByDoc((prev) => {
+        const nextList = (prev[docId] ?? []).filter((t) => t.id !== taskId);
+        void localDocumentStore.saveSubcollection(ownerKey, docId, 'tasks', nextList);
+        return { ...prev, [docId]: nextList };
+      });
       if (canSyncFirestore && user) {
         const payload: OfflineMutationPayload = { type: 'delete_task', docId, taskId };
         if (!getIsOnline()) {
@@ -758,34 +949,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const replaceRequirements = useCallback(
     async (docId: string, items: RequirementItem[]) => {
       setAllRequirementsByDoc((prev) => ({ ...prev, [docId]: items }));
-      if (canSyncFirestore && user) {
+      await localDocumentStore.saveSubcollection(ownerKey, docId, 'requirements', items);
+      if (canSyncFirestore && user && getIsOnline()) {
         for (const item of items) {
           await saveRequirementItem(user.uid, item);
         }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, ownerKey, user]
   );
 
   const updateRequirementStatus = useCallback(
     async (docId: string, reqId: string, status: RequirementStatus, notes?: string) => {
       let target: RequirementItem | undefined;
-      setAllRequirementsByDoc((prev) => ({
-        ...prev,
-        [docId]: (prev[docId] ?? []).map((r) => {
+      setAllRequirementsByDoc((prev) => {
+        const nextList = (prev[docId] ?? []).map((r) => {
           if (r.id === reqId) {
             target = { ...r, status, ...(notes !== undefined ? { notes } : {}) };
             return target;
           }
           return r;
-        }),
-      }));
+        });
+        void localDocumentStore.saveSubcollection(ownerKey, docId, 'requirements', nextList);
+        return { ...prev, [docId]: nextList };
+      });
       if (canSyncFirestore && user && target) {
         const payload: OfflineMutationPayload = { type: 'save_requirement', item: target };
         if (!getIsOnline()) {
@@ -803,34 +996,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const replaceDeadlines = useCallback(
     async (docId: string, items: DeadlineEvent[]) => {
       setAllDeadlinesByDoc((prev) => ({ ...prev, [docId]: items }));
-      if (canSyncFirestore && user) {
+      await localDocumentStore.saveSubcollection(ownerKey, docId, 'deadlines', items);
+      if (canSyncFirestore && user && getIsOnline()) {
         for (const item of items) {
           await saveDeadlineEvent(user.uid, item);
         }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, ownerKey, user]
   );
 
   const markDeadlineAddedToTask = useCallback(
     async (docId: string, deadlineId: string) => {
       let target: DeadlineEvent | undefined;
-      setAllDeadlinesByDoc((prev) => ({
-        ...prev,
-        [docId]: (prev[docId] ?? []).map((d) => {
+      setAllDeadlinesByDoc((prev) => {
+        const nextList = (prev[docId] ?? []).map((d) => {
           if (d.id === deadlineId) {
             target = { ...d, addedToTasks: true };
             return target;
           }
           return d;
-        }),
-      }));
+        });
+        void localDocumentStore.saveSubcollection(ownerKey, docId, 'deadlines', nextList);
+        return { ...prev, [docId]: nextList };
+      });
       if (canSyncFirestore && user && target) {
         const payload: OfflineMutationPayload = { type: 'mark_deadline_added', item: target };
         if (!getIsOnline()) {
@@ -848,20 +1043,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, queueMutation, user]
+    [canSyncFirestore, ownerKey, queueMutation, user]
   );
 
   const appendChatMessage = useCallback(
     async (msg: ChatMessage) => {
-      setChatsByDoc((prev) => ({
-        ...prev,
-        [msg.docId]: [...(prev[msg.docId] ?? []), msg],
-      }));
-      if (canSyncFirestore && user) {
-        await saveChatMessage(user.uid, msg);
+      setChatsByDoc((prev) => {
+        const nextList = [...(prev[msg.docId] ?? []), msg];
+        void localDocumentStore.saveSubcollection(ownerKey, msg.docId, 'chats', nextList);
+        return { ...prev, [msg.docId]: nextList };
+      });
+      if (canSyncFirestore && user && getIsOnline()) {
+        try {
+          await saveChatMessage(user.uid, msg);
+        } catch {
+          // Offline or transient Firestore drop; message remains persisted in IndexedDB
+        }
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, ownerKey, user]
   );
 
   const recordAiTelemetry = useCallback(
@@ -889,7 +1089,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       } else if (source === 'on_device') {
         setAiStatus('LOCAL_AI');
-        setAiStatusDetail('Processed locally on your device via Chrome AI.');
+        setAiStatusDetail(
+          `Local AI (${params.meta?.modelId || 'On-Device'}) — Your data stayed on this device.`
+        );
       } else {
         setAiStatus('CLOUD_AI');
         setAiStatusDetail(`Processed via Firebase AI Logic (${params.meta?.modelId || remoteConfig.cloudModelId}).`);
@@ -897,7 +1099,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const logItem: AiActivityLog = {
         id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        userId: user?.uid || 'guest',
+        userId: ownerKey,
         docId: params.docId,
         docTitle: params.docTitle,
         operation: params.operation,
@@ -911,7 +1113,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
 
-      setAiLogs((prev) => [logItem, ...prev].slice(0, 100));
+      setAiLogs((prev) => {
+        const nextLogs = [logItem, ...prev].slice(0, 100);
+        void localDocumentStore.saveLogs(ownerKey, nextLogs);
+        return nextLogs;
+      });
       if (canSyncFirestore && user && getIsOnline()) {
         try {
           await saveAiActivityLog(user.uid, logItem);
@@ -920,17 +1126,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [canSyncFirestore, remoteConfig.cloudModelId, user]
+    [canSyncFirestore, ownerKey, remoteConfig.cloudModelId, user]
   );
 
   const saveComparison = useCallback(
     async (comparison: DocumentComparison) => {
-      setComparisons((prev) => [comparison, ...prev]);
-      if (canSyncFirestore && user) {
+      setComparisons((prev) => {
+        const next = [comparison, ...prev];
+        void localDocumentStore.saveComparisons(ownerKey, next);
+        return next;
+      });
+      if (canSyncFirestore && user && getIsOnline()) {
         await saveDocumentComparison(user.uid, comparison);
       }
     },
-    [canSyncFirestore, user]
+    [canSyncFirestore, ownerKey, user]
   );
 
   const loadCompetitionDemo = useCallback(
@@ -981,6 +1191,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshAppCheck,
         deviceModelState,
         triggerDeviceModelInit,
+        offlineModelState,
+        downloadOfflineModel,
+        removeOfflineModel,
+        releaseOfflineModelMemory,
+        refreshOfflineModel,
         aiStatus,
         aiStatusDetail,
         setAiProcessingState,

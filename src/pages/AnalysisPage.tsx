@@ -15,6 +15,8 @@ import {
   Copy,
   Check,
   ArrowRight,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { useHybridRunner } from '../hooks/useHybridRunner';
@@ -35,11 +37,13 @@ import type {
 export default function AnalysisPage() {
   const {
     user,
+    isOnline,
     activeDoc,
     tasks,
     deadlines,
     requirements,
     preferences,
+    offlineModelState,
     remoteConfig,
     addOrUpdateDocument,
     replaceActionPlan,
@@ -58,9 +62,15 @@ export default function AnalysisPage() {
     preferences.defaultInferenceMode
   );
   const [runningStep, setRunningStep] = useState<string | null>(null);
+  const [localProgressLabel, setLocalProgressLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRawText, setShowRawText] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const willRunLocally =
+    !isOnline ||
+    Boolean(preferences.preferLocalWhenConnected) ||
+    inferenceMode === 'only_on_device';
 
   if (!activeDoc) {
     return (
@@ -86,6 +96,7 @@ export default function AnalysisPage() {
       return;
     }
     setError(null);
+    setLocalProgressLabel(null);
     setRunningStep('simplifier');
     const chosenMode = overrideMode ?? inferenceMode;
 
@@ -103,6 +114,7 @@ export default function AnalysisPage() {
             language,
             mode: effectiveMode,
             remoteConfig,
+            onProgress: (label) => setLocalProgressLabel(label),
           });
           return { data: out, meta: out.meta };
         },
@@ -123,6 +135,7 @@ export default function AnalysisPage() {
       setError(err instanceof Error ? err.message : 'Simplification failed.');
     } finally {
       setRunningStep(null);
+      setLocalProgressLabel(null);
     }
   };
 
@@ -342,10 +355,45 @@ export default function AnalysisPage() {
         </button>
       </div>
 
+      {willRunLocally && (
+        <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/65 px-4 py-2.5 text-xs text-[var(--status-success-text)] flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            Local AI — Your data stays on this device
+          </span>
+          {!offlineModelState.verified && (
+            <Link to="/settings#offline-ai" className="underline font-semibold">
+              Download Offline AI Model in Settings
+            </Link>
+          )}
+        </div>
+      )}
+
+      {(runningStep || localProgressLabel || offlineModelState.generationProgressText) && (
+        <div className="rounded-xl border border-[var(--accent-gold)]/45 bg-[var(--accent-gold-soft)] px-4 py-3 text-xs text-[var(--text-primary)] flex items-center gap-2.5">
+          <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-gold-ink)] shrink-0" />
+          <span>
+            {localProgressLabel ||
+              offlineModelState.generationProgressText ||
+              'Processing document sections...'}
+          </span>
+        </div>
+      )}
+
       {error && (
-        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
+        <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-text)] flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+          {!offlineModelState.verified && (
+            <Link
+              to="/settings#offline-ai"
+              className="shrink-0 underline font-semibold whitespace-nowrap"
+            >
+              Open Model Manager
+            </Link>
+          )}
         </div>
       )}
 

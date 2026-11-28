@@ -3,7 +3,17 @@ import {
   runHybridGeneration,
   type HybridGenerationResult,
 } from '../firebase/aiLogic';
+import { getIsOnline } from '../platform/network';
 import { parseJsonFromModelText } from '../utils/jsonParser';
+import {
+  OFFLINE_MODEL_ID,
+  getOfflineModelState,
+  runLocalActionPlan,
+  runLocalDeadlines,
+  runLocalDocumentQa,
+  runLocalRequirements,
+  runLocalSimplification,
+} from './localAiEngine';
 import type {
   AIOperationType,
   ActionTask,
@@ -26,6 +36,7 @@ export interface AIExecutionMeta {
   usedFallback: boolean;
   latencyMs: number;
   modelId: string;
+  backend?: 'webgpu' | 'wasm' | 'cloud';
 }
 
 export interface SimplificationOutput {
@@ -37,6 +48,31 @@ export interface SimplificationOutput {
 function clampInput(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars)}\n\n[Document truncated at ${maxChars} characters per Remote Config limit]`;
+}
+
+function shouldUseLocalTransformers(mode: HybridInferenceMode): boolean {
+  const online = getIsOnline();
+  const localReady = getOfflineModelState().verified && getOfflineModelState().status === 'ready';
+  if (!online) return true;
+  if (mode === 'only_on_device' && localReady) return true;
+  return false;
+}
+
+function buildLocalMeta(
+  operation: AIOperationType,
+  requestedMode: HybridInferenceMode,
+  backend: 'webgpu' | 'wasm',
+  latencyMs: number
+): AIExecutionMeta {
+  return {
+    operation,
+    requestedMode,
+    inferenceSource: 'on_device',
+    usedFallback: false,
+    latencyMs,
+    modelId: `${OFFLINE_MODEL_ID} (q4 · ${backend.toUpperCase()})`,
+    backend,
+  };
 }
 
 function buildMeta(
@@ -52,6 +88,7 @@ function buildMeta(
     usedFallback: res.usedFallback,
     latencyMs: res.latencyMs,
     modelId: res.inferenceSource === 'on_device' ? 'gemini-nano (on-device)' : modelId,
+    backend: res.inferenceSource === 'in_cloud' ? 'cloud' : undefined,
   };
 }
 
@@ -61,7 +98,27 @@ export async function generateSummaryAndSimplification(params: {
   language: SupportedLanguage;
   mode: HybridInferenceMode;
   remoteConfig: RemoteConfigSettings;
+  onProgress?: (label: string) => void;
 }): Promise<SimplificationOutput> {
+  if (shouldUseLocalTransformers(params.mode)) {
+    const localOut = await runLocalSimplification({
+      documentText: params.documentText,
+      level: params.level,
+      language: params.language,
+      onProgress: params.onProgress,
+    });
+    return {
+      summary: localOut.summary,
+      clauses: localOut.clauses,
+      meta: buildLocalMeta(
+        params.language === 'Simple English' ? 'simplify' : 'translate',
+        params.mode,
+        localOut.backend,
+        localOut.latencyMs
+      ),
+    };
+  }
+
   const levelGuide =
     params.level === 'very_simple'
       ? 'Use very short sentences and everyday vocabulary suitable for someone with zero legal or administrative background.'
@@ -155,6 +212,18 @@ export async function generateActionPlanItems(params: {
   mode: HybridInferenceMode;
   remoteConfig: RemoteConfigSettings;
 }): Promise<{ tasks: ActionTask[]; meta: AIExecutionMeta }> {
+  if (shouldUseLocalTransformers(params.mode)) {
+    const localOut = await runLocalActionPlan({
+      userId: params.userId,
+      docId: params.docId,
+      documentText: params.documentText,
+    });
+    return {
+      tasks: localOut.tasks,
+      meta: buildLocalMeta('action_plan', params.mode, localOut.backend, localOut.latencyMs),
+    };
+  }
+
   const clipped = clampInput(params.documentText, params.remoteConfig.maxInputChars);
   const prompt = `Extract an ordered, practical step-by-step action plan from the document below.
 Rules:
@@ -229,6 +298,18 @@ export async function extractDocumentDeadlines(params: {
   mode: HybridInferenceMode;
   remoteConfig: RemoteConfigSettings;
 }): Promise<{ deadlines: DeadlineEvent[]; meta: AIExecutionMeta }> {
+  if (shouldUseLocalTransformers(params.mode)) {
+    const localOut = await runLocalDeadlines({
+      userId: params.userId,
+      docId: params.docId,
+      documentText: params.documentText,
+    });
+    return {
+      deadlines: localOut.deadlines,
+      meta: buildLocalMeta('deadlines', params.mode, localOut.backend, localOut.latencyMs),
+    };
+  }
+
   const clipped = clampInput(params.documentText, params.remoteConfig.maxInputChars);
   const prompt = `Extract all dates and deadlines explicitly mentioned in this document.
 CRITICAL RULES:
@@ -317,6 +398,18 @@ export async function extractDocumentRequirements(params: {
   mode: HybridInferenceMode;
   remoteConfig: RemoteConfigSettings;
 }): Promise<{ requirements: RequirementItem[]; meta: AIExecutionMeta }> {
+  if (shouldUseLocalTransformers(params.mode)) {
+    const localOut = await runLocalRequirements({
+      userId: params.userId,
+      docId: params.docId,
+      documentText: params.documentText,
+    });
+    return {
+      requirements: localOut.requirements,
+      meta: buildLocalMeta('requirements', params.mode, localOut.backend, localOut.latencyMs),
+    };
+  }
+
   const clipped = clampInput(params.documentText, params.remoteConfig.maxInputChars);
   const prompt = `Identify every supporting document, certificate, ID, photo, form, or payment proof mentioned in the text.
 CRITICAL RULES:
@@ -376,21 +469,42 @@ ${clipped}`;
 }
 
 /**
- * Multi-turn Ask Your Document Q&A — explicitly uses Firebase AI Logic cloud inference
- * because hybrid on-device inference does not support multi-turn chat.
+ * Multi-turn Ask Your Document Q&A — uses Firebase AI Logic Gemini when online,
+ * or Local RAG with Transformers.js Qwen2.5-0.5B-Instruct when offline / local mode selected.
  */
 export async function askDocumentQuestion(params: {
+  docId: string;
   documentTitle: string;
   documentText: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   question: string;
+  mode?: HybridInferenceMode;
   remoteConfig: RemoteConfigSettings;
+  onToken?: (partialText: string) => void;
 }): Promise<{
   answer: string;
   citations: string[];
   uncertain: boolean;
   meta: AIExecutionMeta;
 }> {
+  const mode = params.mode ?? 'prefer_on_device';
+  if (shouldUseLocalTransformers(mode)) {
+    const localQa = await runLocalDocumentQa({
+      docId: params.docId,
+      documentTitle: params.documentTitle,
+      documentText: params.documentText,
+      history: params.history,
+      question: params.question,
+      onToken: params.onToken,
+    });
+    return {
+      answer: localQa.answer,
+      citations: localQa.citations,
+      uncertain: localQa.uncertain,
+      meta: buildLocalMeta('chat', mode, localQa.backend, localQa.latencyMs),
+    };
+  }
+
   const clipped = clampInput(params.documentText, params.remoteConfig.maxInputChars);
   const systemInstruction = `You are FormWise AI's document assistant answering questions strictly from the uploaded document "${params.documentTitle}".
 Rules:

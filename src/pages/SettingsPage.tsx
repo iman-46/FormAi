@@ -18,6 +18,7 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { updateUserDisplayName, resetUserPassword } from '../firebase/auth';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
+import { OfflineModelManagerCard } from '../components/ai/OfflineModelManagerCard';
 import { usePWAInstall, usePWAUpdate } from '../platform/pwa';
 import { getPlatformRuntime } from '../platform/capabilities';
 import type { HybridInferenceMode, SupportedLanguage } from '../types';
@@ -108,6 +109,9 @@ export default function SettingsPage() {
           <span>{savedNotice}</span>
         </div>
       )}
+
+      {/* Offline AI Model Manager */}
+      <OfflineModelManagerCard />
 
       {/* Appearance & Workspace Preferences */}
       <section className="rounded-2xl surface-sheet p-5 sm:p-7 space-y-6">

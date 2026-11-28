@@ -3,6 +3,8 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  disableNetwork,
+  enableNetwork,
   doc,
   collection,
   getDoc,
@@ -46,6 +48,7 @@ function createFirestoreInstance(): Firestore {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
+        experimentalAutoDetectLongPolling: true,
       },
       firestoreDatabaseId
     );
@@ -55,6 +58,18 @@ function createFirestoreInstance(): Firestore {
 }
 
 export const db = createFirestoreInstance();
+
+export async function setFirestoreNetworkEnabled(online: boolean): Promise<void> {
+  try {
+    if (online) {
+      await enableNetwork(db);
+    } else {
+      await disableNetwork(db);
+    }
+  } catch {
+    // Non-fatal if Firestore client is transitioning
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -116,14 +131,25 @@ export async function testConnection(): Promise<boolean> {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code || '')
+        : '';
+    const msg = error instanceof Error ? error.message : String(error);
+    if (
+      msg.includes('the client is offline') ||
+      code === 'unavailable' ||
+      msg.includes('unavailable')
+    ) {
       return false;
     }
     return true;
   }
 }
 
-void testConnection();
+if (typeof navigator === 'undefined' || navigator.onLine) {
+  void testConnection();
+}
 
 function sanitizeId(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);

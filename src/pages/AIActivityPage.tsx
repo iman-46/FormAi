@@ -1,14 +1,24 @@
-import { Cpu, Cloud, ArrowLeftRight, Activity, Download, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Cpu,
+  Cloud,
+  ArrowLeftRight,
+  Activity,
+  Download,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { AIStatusBadge } from '../components/ai/AIStatusBadge';
+import { formatBytes } from '../services/documentService';
 
 export default function AIActivityPage() {
   const {
     preferences,
     deviceModelState,
+    offlineModelState,
     remoteConfig,
     aiLogs,
-    triggerDeviceModelInit,
   } = useApp();
 
   const localCount = aiLogs.filter((l) => l.inferenceSource === 'on_device').length;
@@ -24,25 +34,17 @@ export default function AIActivityPage() {
             Hybrid AI Transparency
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Live verification of on-device vs. cloud execution using{' '}
-            <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--bg-subtle)]">
-              result.response.inferenceSource
-            </code>{' '}
-            from Firebase AI Logic.
+            Live verification of on-device Transformers.js inference vs. Firebase AI Logic cloud execution.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={deviceModelState.status === 'downloading'}
-          onClick={() => void triggerDeviceModelInit()}
-          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg btn-primary text-xs font-semibold disabled:opacity-60 whitespace-nowrap shrink-0"
+        <Link
+          to="/settings#offline-ai"
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg btn-primary text-xs font-semibold whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          {deviceModelState.status === 'downloading'
-            ? `Downloading (${Math.round(deviceModelState.downloadProgress * 100)}%)`
-            : 'Initialize / Check Device Model'}
-        </button>
+          Manage Offline AI Model
+        </Link>
       </div>
 
       <AIStatusBadge />
@@ -53,33 +55,43 @@ export default function AIActivityPage() {
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <h2 className="font-display text-sm font-bold flex items-center gap-2">
               <Cpu className="w-4 h-4 text-[var(--status-success-text)] shrink-0" />
-              On-Device Model (Chrome Prompt API)
+              On-Device Offline AI (Transformers.js)
             </h2>
             <span className="font-mono text-xs uppercase text-[var(--text-muted)] shrink-0">
-              {deviceModelState.status}
+              {offlineModelState.verified ? 'READY' : offlineModelState.status}
             </span>
           </div>
 
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
-            <dt className="text-[var(--text-muted)]">Configured Default Mode</dt>
-            <dd className="font-mono text-right truncate">{preferences.defaultInferenceMode}</dd>
-            <dt className="text-[var(--text-muted)]">Browser Chrome Version</dt>
-            <dd className="font-mono text-right tabular-nums truncate">
-              {deviceModelState.chromeVersion ? `Chrome ${deviceModelState.chromeVersion}` : 'Not Chrome Desktop'}
+            <dt className="text-[var(--text-muted)]">Model ID</dt>
+            <dd className="font-mono text-right truncate">{offlineModelState.modelId}</dd>
+            <dt className="text-[var(--text-muted)]">Compute Backend</dt>
+            <dd className="font-mono text-right uppercase truncate">
+              {offlineModelState.backend !== 'none'
+                ? offlineModelState.backend
+                : offlineModelState.webGpuAvailable
+                  ? 'WebGPU Ready'
+                  : 'WASM CPU'}
             </dd>
-            <dt className="text-[var(--text-muted)]">Prompt API Detected</dt>
-            <dd className="text-right font-semibold">
-              {deviceModelState.promptApiDetected ? 'Yes' : 'No'}
-            </dd>
-            <dt className="text-[var(--text-muted)]">Download Progress</dt>
+            <dt className="text-[var(--text-muted)]">Cached Storage</dt>
             <dd className="font-mono text-right tabular-nums">
-              {Math.round(deviceModelState.downloadProgress * 100)}%
+              {offlineModelState.verified
+                ? `${formatBytes(offlineModelState.downloadedBytes)} (${offlineModelState.cachedFilesCount} files)`
+                : 'Not downloaded'}
+            </dd>
+            <dt className="text-[var(--text-muted)]">Prefer Local Online</dt>
+            <dd className="text-right font-semibold">
+              {preferences.preferLocalWhenConnected ? 'Yes' : 'No (Cloud primary)'}
+            </dd>
+            <dt className="text-[var(--text-muted)]">Chrome Prompt API</dt>
+            <dd className="text-right font-mono">
+              {deviceModelState.promptApiDetected ? 'Detected' : 'Not detected'}
             </dd>
           </dl>
 
-          {deviceModelState.errorMessage && (
+          {offlineModelState.errorMessage && (
             <p className="text-xs text-[var(--status-warning-text)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-xl p-3.5 leading-relaxed">
-              {deviceModelState.errorMessage}
+              {offlineModelState.errorMessage}
             </p>
           )}
         </div>
@@ -88,7 +100,7 @@ export default function AIActivityPage() {
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <h2 className="font-display text-sm font-bold flex items-center gap-2">
               <Cloud className="w-4 h-4 text-[var(--accent-gold-ink)] shrink-0" />
-              Cloud Fallback (Firebase AI Logic)
+              Cloud Engine (Firebase AI Logic)
             </h2>
             <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--status-success-text)] shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" /> Configured

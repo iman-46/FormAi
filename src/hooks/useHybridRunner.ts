@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { getIsOnline } from '../platform/network';
+import { resolveAiEngineRoute } from '../services/aiRouter';
 import type { AIOperationType, HybridInferenceMode } from '../types';
 import type { AIExecutionMeta } from '../services/hybridAIService';
 
@@ -8,6 +9,7 @@ export function useHybridRunner() {
   const {
     preferences,
     deviceModelState,
+    offlineModelState,
     requestCloudConsent,
     setAiProcessingState,
     recordAiTelemetry,
@@ -22,44 +24,36 @@ export function useHybridRunner() {
     }): Promise<HybridInferenceMode | null> => {
       const mode = params.requestedMode ?? preferences.defaultInferenceMode;
       const online = getIsOnline();
-      const deviceReady = deviceModelState.status === 'ready';
 
-      if (!online) {
-        if (params.requiresCloud || mode === 'only_in_cloud' || mode === 'prefer_in_cloud') {
-          throw new Error(
-            'You are currently offline. Cloud AI requests require an internet connection — your existing cached documents remain readable offline.'
-          );
-        }
-        if (!deviceReady) {
-          throw new Error(
-            'You are offline and the on-device Chrome Gemini Nano model is not initialized. Reconnect to run cloud AI analysis.'
-          );
-        }
-        return 'only_on_device';
+      const decision = resolveAiEngineRoute({
+        online,
+        operation: params.operation,
+        requestedMode: mode,
+        preferLocalWhenConnected: preferences.preferLocalWhenConnected,
+        requiresCloud: params.requiresCloud,
+        offlineModelState,
+        deviceModelState,
+      });
+
+      if (decision.engine === 'cloud_gemini' && decision.needsCloudConsent) {
+        const consent = await requestCloudConsent(
+          params.reason,
+          decision.canSwitchToLocalInConsent
+        );
+        if (consent === 'cancel') return null;
+        if (consent === 'local_only') return 'only_on_device';
+        return decision.effectiveMode;
       }
 
-      if (params.requiresCloud) {
-        const decision = await requestCloudConsent(params.reason, false);
-        return decision === 'cloud' ? 'only_in_cloud' : null;
-      }
-
-      if (mode === 'only_on_device') {
-        return 'only_on_device';
-      }
-
-      // If PREFER_ON_DEVICE and device model is already ready locally, run without forcing cloud consent first;
-      // otherwise if fallback or cloud is likely, ask session consent once with an option to force local-only.
-      const deviceLikelyUnavailable = !deviceReady;
-      if (mode === 'prefer_in_cloud' || mode === 'only_in_cloud' || deviceLikelyUnavailable) {
-        const decision = await requestCloudConsent(params.reason, true);
-        if (decision === 'cancel') return null;
-        if (decision === 'local_only') return 'only_on_device';
-        return mode;
-      }
-
-      return mode;
+      return decision.effectiveMode;
     },
-    [deviceModelState.status, preferences.defaultInferenceMode, requestCloudConsent]
+    [
+      deviceModelState,
+      offlineModelState,
+      preferences.defaultInferenceMode,
+      preferences.preferLocalWhenConnected,
+      requestCloudConsent,
+    ]
   );
 
   const executeTrackedTask = useCallback(
@@ -80,11 +74,11 @@ export function useHybridRunner() {
           requiresCloud: params.requiresCloud,
           reason: params.consentReason,
         });
-      } catch (offlineErr) {
+      } catch (routeErr) {
         const msg =
-          offlineErr instanceof Error ? offlineErr.message : 'Offline: AI inference unavailable.';
+          routeErr instanceof Error ? routeErr.message : 'AI routing unavailable.';
         setAiProcessingState('ERROR', msg);
-        throw offlineErr;
+        throw routeErr;
       }
 
       if (!effectiveMode) {
@@ -93,14 +87,21 @@ export function useHybridRunner() {
 
       if (!getIsOnline() && effectiveMode !== 'only_on_device') {
         const msg =
-          'Connection lost before AI request started. Reconnect to run cloud inference.';
+          'Connection lost before AI request started. Reconnect or enable Offline Local AI.';
         setAiProcessingState('ERROR', msg);
         throw new Error(msg);
       }
 
+      const localModelLabel =
+        offlineModelState.verified && offlineModelState.backend !== 'none'
+          ? `Local AI (${offlineModelState.backend.toUpperCase()})`
+          : 'Local On-Device';
+
       setAiProcessingState(
         effectiveMode === 'only_on_device' ? 'LOCAL_AI' : 'CLOUD_AI',
-        `Running ${params.operation.replace('_', ' ')} (${effectiveMode.replace(/_/g, ' ')})...`
+        effectiveMode === 'only_on_device'
+          ? `Running ${params.operation.replace('_', ' ')} on your device via ${localModelLabel}...`
+          : `Running ${params.operation.replace('_', ' ')} via Cloud Gemini...`
       );
 
       try {
@@ -127,7 +128,13 @@ export function useHybridRunner() {
         throw err;
       }
     },
-    [recordAiTelemetry, resolveExecutionMode, setAiProcessingState]
+    [
+      offlineModelState.backend,
+      offlineModelState.verified,
+      recordAiTelemetry,
+      resolveExecutionMode,
+      setAiProcessingState,
+    ]
   );
 
   return { executeTrackedTask };

@@ -44,6 +44,7 @@ export interface UserPreferences {
   userId: string;
   theme: ThemeMode;
   defaultInferenceMode: HybridInferenceMode;
+  preferLocalWhenConnected?: boolean;
   preferredLanguage: SupportedLanguage;
   autoSaveToFirestore: boolean;
   saveExtractedText: boolean;
@@ -56,6 +57,17 @@ export interface SimplifiedClause {
   whyItMatters: string;
   whatUserShouldDo: string;
   sectionReference?: string;
+}
+
+export interface DocumentChunk {
+  id: string;
+  docId: string;
+  chunkIndex: number;
+  pageNumber?: number;
+  sectionHeading?: string;
+  text: string;
+  charStart: number;
+  charEnd: number;
 }
 
 export interface WorkspaceDocument {
@@ -186,6 +198,45 @@ export interface DeviceModelState {
   chromeVersion?: number;
   status: 'uninitialized' | 'downloading' | 'ready' | 'unavailable' | 'error';
   downloadProgress: number; // 0 to 1
+  errorMessage?: string;
+}
+
+export type OfflineModelBackend = 'webgpu' | 'wasm' | 'none';
+
+export type OfflineModelStatus =
+  | 'not_downloaded'
+  | 'downloading'
+  | 'verifying'
+  | 'ready'
+  | 'error'
+  | 'unsupported';
+
+export interface StorageEstimateInfo {
+  supported: boolean;
+  usageBytes: number;
+  quotaBytes: number;
+  availableBytes: number;
+  sufficientForModel: boolean;
+  requiredBytes: number;
+}
+
+export interface OfflineModelState {
+  modelId: string;
+  dtype: string;
+  status: OfflineModelStatus;
+  backend: OfflineModelBackend;
+  webGpuAvailable: boolean;
+  wasmSupported: boolean;
+  loadedInMemory: boolean;
+  verified: boolean;
+  downloadProgress: number; // 0 to 1
+  downloadedBytes: number;
+  totalBytes: number;
+  currentFile?: string;
+  cachedFilesCount: number;
+  downloadedAt?: string;
+  generationProgressText?: string;
+  storage: StorageEstimateInfo;
   errorMessage?: string;
 }
 

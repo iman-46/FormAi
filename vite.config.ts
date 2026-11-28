@@ -5,9 +5,19 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const ORT_RUNTIME_FILES = [
+  'ort-wasm-simd-threaded.asyncify.mjs',
+  'ort-wasm-simd-threaded.asyncify.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.wasm',
+];
+
 export default defineConfig(() => {
   return {
     base: '/FormAi/',
+    worker: {
+      format: 'es',
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -57,8 +67,9 @@ export default defineConfig(() => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,jpg,woff,woff2}', 'ort/*.mjs'],
+          globIgnores: ['**/ort/*.wasm'],
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           navigateFallback: '/FormAi/index.html',
           navigateFallbackDenylist: [/^\/FormAi\/__\/auth/, /^\/__\/auth/, /^\/api\//],
           runtimeCaching: [
@@ -79,6 +90,27 @@ export default defineConfig(() => {
             {
               urlPattern: /^https:\/\/recaptchaenterprise\.googleapis\.com\/.*/i,
               handler: 'NetworkOnly',
+            },
+            {
+              // Keep HuggingFace model weights strictly in Transformers.js's dedicated "transformers-cache"
+              // so PWA service worker updates never overwrite or evict downloaded model weights
+              urlPattern: /^https:\/\/(huggingface\.co|.*\.huggingface\.co|.*\.hf\.co|cdn\.jsdelivr\.net)\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              // Cache local ONNX Runtime WASM & MJS runtime files once fetched
+              urlPattern: /\/ort\/.*\.(wasm|mjs)(\?.*)?$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'formwise-ort-runtime',
+                expiration: {
+                  maxEntries: 8,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
             },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -115,6 +147,53 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      // Serves ONNX Runtime Web WASM/MJS files locally in dev and copies them to dist/ort/ for GitHub Pages & offline PWA
+      {
+        name: 'serve-and-copy-ort-wasm',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const rawUrl = (req.url || '').split('?')[0];
+            const match = rawUrl.match(/(?:^\/FormAi)?\/ort\/([^/]+)$/);
+            if (!match) {
+              next();
+              return;
+            }
+            const fileName = match[1];
+            if (!ORT_RUNTIME_FILES.includes(fileName)) {
+              next();
+              return;
+            }
+            const filePath = path.resolve(__dirname, 'node_modules/onnxruntime-web/dist', fileName);
+            if (!fs.existsSync(filePath)) {
+              next();
+              return;
+            }
+            res.setHeader(
+              'Content-Type',
+              fileName.endsWith('.wasm') ? 'application/wasm' : 'application/javascript; charset=utf-8'
+            );
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            fs.createReadStream(filePath).pipe(res);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const ortSrcDir = path.resolve(__dirname, 'node_modules/onnxruntime-web/dist');
+          const ortDistDir = path.resolve(__dirname, 'dist/ort');
+          if (!fs.existsSync(path.resolve(__dirname, 'dist')) || !fs.existsSync(ortSrcDir)) {
+            return;
+          }
+          fs.mkdirSync(ortDistDir, { recursive: true });
+          for (const fileName of ORT_RUNTIME_FILES) {
+            const srcFile = path.join(ortSrcDir, fileName);
+            if (fs.existsSync(srcFile)) {
+              fs.copyFileSync(srcFile, path.join(ortDistDir, fileName));
+            }
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

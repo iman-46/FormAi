@@ -359,7 +359,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <span>
             FormWise AI is an informational document assistant. Always verify official deadlines, fees, and eligibility directly with the issuing organization.
           </span>
-          <span className="font-mono text-[var(--accent-gold-ink)]">Firebase AI Logic</span>
+          <span className="font-mono text-[var(--accent-gold-ink)]">Hybrid AI · Gemini &amp; On-Device</span>
         </footer>
       </div>
 
