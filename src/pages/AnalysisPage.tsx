@@ -335,10 +335,10 @@ export default function AnalysisPage() {
                 onChange={(e) => setInferenceMode(e.target.value as HybridInferenceMode)}
                 className="w-full min-h-[40px] px-3 py-2 text-xs font-medium rounded-lg input-luxe"
               >
-                <option value="prefer_on_device">PREFER_ON_DEVICE</option>
-                <option value="only_on_device">ONLY_ON_DEVICE</option>
-                <option value="prefer_in_cloud">PREFER_IN_CLOUD</option>
-                <option value="only_in_cloud">ONLY_IN_CLOUD</option>
+                <option value="prefer_on_device">Automatic / Hybrid Mode</option>
+                <option value="only_on_device">Offline Mode (On-Device Only)</option>
+                <option value="prefer_in_cloud">Prefer Online Cloud</option>
+                <option value="only_in_cloud">Online Mode (Cloud Only)</option>
               </select>
             </div>
           </div>

@@ -122,23 +122,32 @@ export async function extractDocumentInBrowser(
   }
 
   // PDF extraction via PDF.js
+  let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
+  let pdf: pdfjsLib.PDFDocumentProxy | null = null;
   try {
     const arrayBuffer = await file.arrayBuffer();
     onProgress?.(25);
-    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-    const pdf = await loadingTask.promise;
+    loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    pdf = await loadingTask.promise;
     const totalPages = pdf.numPages;
     const pageTexts: string[] = [];
 
     for (let i = 1; i <= totalPages; i++) {
       const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const strings = content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .filter(Boolean);
-      pageTexts.push(`[Page ${i}]\n${strings.join(' ')}`);
+      try {
+        const content = await page.getTextContent();
+        const strings = content.items
+          .map((item) => ('str' in item ? item.str : ''))
+          .filter(Boolean);
+        pageTexts.push(`[Page ${i}]\n${strings.join(' ')}`);
+      } finally {
+        page.cleanup();
+      }
       const pct = 25 + Math.round((i / totalPages) * 65);
       onProgress?.(pct);
+      if (i % 5 === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
     }
 
     const combined = pageTexts.join('\n\n').trim();
@@ -147,8 +156,9 @@ export async function extractDocumentInBrowser(
 
     let scannedPreviewBase64: string | undefined;
     if (isScanned && totalPages >= 1 && typeof document !== 'undefined') {
+      let firstPage: pdfjsLib.PDFPageProxy | null = null;
       try {
-        const firstPage = await pdf.getPage(1);
+        firstPage = await pdf.getPage(1);
         const viewport = firstPage.getViewport({ scale: 1.5 });
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
@@ -161,6 +171,8 @@ export async function extractDocumentInBrowser(
         }
       } catch {
         // Preview render optional if canvas fails
+      } finally {
+        firstPage?.cleanup();
       }
     }
 
@@ -192,6 +204,21 @@ export async function extractDocumentInBrowser(
       errorMessage:
         err instanceof Error ? `PDF parsing error: ${err.message}` : 'Unable to parse PDF file.',
     };
+  } finally {
+    if (pdf) {
+      try {
+        await pdf.cleanup();
+      } catch {
+        // Ignore PDF cleanup error
+      }
+    }
+    if (loadingTask) {
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // Ignore loading task destroy error
+      }
+    }
   }
 }
 

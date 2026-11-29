@@ -1,6 +1,7 @@
 import {
   initializeAppCheck,
   ReCaptchaEnterpriseProvider,
+  CustomProvider,
   getToken,
   type AppCheck,
 } from 'firebase/app-check';
@@ -88,6 +89,9 @@ function formatAppCheckFailure(err: unknown): string {
     return `reCAPTCHA Enterprise attestation failed (${code}). Confirm VITE_FIREBASE_APPCHECK_SITE_KEY is a score-based reCAPTCHA Enterprise key for domain "${typeof window !== 'undefined' ? window.location.hostname : 'iman-46.github.io'}" in project ${typedFirebaseConfig.projectId}, and disable any script/ad blockers.`;
   }
   if (code.includes('fetch-status-error') || code.includes('initial-throttle') || code.includes('throttled')) {
+    if (currentState.debugEnabled) {
+      return `Firebase App Check debug token exchange rejected (${rawMessage}). Copy the App Check debug token UUID printed in the browser DevTools Console and add it under Firebase Console -> App Check -> Apps -> Web App ${typedFirebaseConfig.appId} -> Manage debug tokens.`;
+    }
     return `Firebase App Check token exchange rejected (${rawMessage}). Verify that the reCAPTCHA Enterprise site key configured in the app matches the Fraud Defense / reCAPTCHA Enterprise key registered for Web App ${typedFirebaseConfig.appId} in Firebase Console -> App Check, and that the Firebase App Check API & reCAPTCHA Enterprise API are enabled and allowed on API key.`;
   }
   if (code.includes('fetch-network-error')) {
@@ -114,11 +118,49 @@ export function ensureAppCheckInitialized(): AppCheck | null {
 
   const siteKey = resolveAppCheckSiteKey();
   if (!siteKey) {
+    if (isDevServer) {
+      try {
+        // When FIREBASE_APPCHECK_DEBUG_TOKEN is enabled in dev, Firebase App Check
+        // exchanges the browser debug token directly without invoking the provider.
+        appCheckInstance = initializeAppCheck(firebaseApp, {
+          provider: new CustomProvider({
+            getToken: async () => {
+              throw new Error(
+                `App Check debug mode requires registering the console debug token in Firebase Console for Web App ${typedFirebaseConfig.appId}.`
+              );
+            },
+          }),
+          isTokenAutoRefreshEnabled: true,
+        });
+        currentState = {
+          initialized: true,
+          mode: 'debug',
+          provider: 'debug_token',
+          debugEnabled: true,
+        };
+        notifyListeners();
+        return appCheckInstance;
+      } catch (err) {
+        currentState = {
+          initialized: false,
+          mode: 'unconfigured',
+          provider: 'none',
+          debugEnabled: true,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Failed to initialize Firebase App Check debug provider.',
+        };
+        notifyListeners();
+        return null;
+      }
+    }
+
     currentState = {
       initialized: false,
       mode: 'unconfigured',
       provider: 'none',
-      debugEnabled: isDevServer,
+      debugEnabled: false,
       error: `Missing reCAPTCHA Enterprise site key. Set VITE_FIREBASE_APPCHECK_SITE_KEY at build time (or recaptchaSiteKey in firebase-applet-config.json) for Firebase project ${typedFirebaseConfig.projectId} (App ID ${typedFirebaseConfig.appId}).`,
     };
     notifyListeners();

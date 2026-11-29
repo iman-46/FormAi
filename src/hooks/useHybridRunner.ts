@@ -117,6 +117,7 @@ export function useHybridRunner() {
         return result;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'AI inference failed.';
+        setAiProcessingState('ERROR', message);
         await recordAiTelemetry({
           docId: params.docId,
           docTitle: params.docTitle,

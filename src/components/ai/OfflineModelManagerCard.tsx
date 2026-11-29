@@ -114,8 +114,8 @@ export function OfflineModelManagerCard() {
         <div>
           <p className="font-semibold">Local AI — Your data stays on this device</p>
           <p className="opacity-90 mt-0.5 leading-relaxed">
-            Runs <span className="font-mono">{OFFLINE_MODEL_ID}</span> (4-bit{' '}
-            <span className="font-mono">q4</span>) directly inside a browser Web Worker using WebGPU with automatic WASM CPU fallback. No cloud proxy or external inference server is ever used.
+            Runs <span className="font-mono">{OFFLINE_MODEL_ID}</span> (4-bit quantized{' '}
+            <span className="font-mono">q4f16</span>, ~262 MB) directly inside a browser Web Worker using WebGPU with automatic WASM CPU fallback. Ideal for devices with 4–8 GB RAM; no cloud proxy or external inference server is ever used.
           </p>
         </div>
       </div>
@@ -125,10 +125,10 @@ export function OfflineModelManagerCard() {
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 space-y-1">
           <p className="text-[var(--text-muted)]">Model &amp; Quantization</p>
           <p className="font-mono font-semibold text-[var(--text-primary)] truncate">
-            Qwen2.5-0.5B-Instruct
+            SmolLM2-360M-Instruct
           </p>
           <p className="text-[11px] text-[var(--text-muted)] font-mono">
-            ONNX · dtype: {offlineModelState.dtype}
+            ONNX INT4+FP16 · dtype: {offlineModelState.dtype}
           </p>
         </div>
 
@@ -153,7 +153,9 @@ export function OfflineModelManagerCard() {
             <HardDrive className="w-3 h-3 text-[var(--accent-ink)]" /> Storage Requirement
           </p>
           <p className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-            ~{formatBytes(isReady ? offlineModelState.downloadedBytes : ESTIMATED_MODEL_SIZE_BYTES)}
+            {isReady
+              ? `~${formatBytes(offlineModelState.downloadedBytes)}`
+              : `~262 MB (${formatBytes(ESTIMATED_MODEL_SIZE_BYTES)} w/ WASM)`}
           </p>
           <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
             {storage.supported

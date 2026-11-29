@@ -333,8 +333,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
-  // Sync Firestore transport with browser online/offline state & flush queued writes on reconnect
+  // Sync Firestore transport only when transitioning offline or recovering from offline
+  const prevOnlineRef = useRef<boolean>(isOnline);
   useEffect(() => {
+    if (prevOnlineRef.current === isOnline) {
+      if (!isOnline) {
+        void setFirestoreNetworkEnabled(false);
+      }
+      return;
+    }
+    prevOnlineRef.current = isOnline;
     void setFirestoreNetworkEnabled(isOnline);
   }, [isOnline]);
 
@@ -478,17 +486,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const verifiedUid = user && user.emailVerified ? user.uid : null;
+
   // Subscribe to Firestore top-level collections & preferences in real time across devices
   useEffect(() => {
-    if (!user || !user.emailVerified) return;
+    if (!verifiedUid) return;
 
     const unsubPrefs = subscribeUserPreferences(
-      user.uid,
+      verifiedUid,
       (remotePrefs) => {
         if (remotePrefs) {
           setPreferences((prev) => ({ ...prev, ...remotePrefs }));
           setTheme(remotePrefs.theme);
-          void localDocumentStore.savePreferences(user.uid, remotePrefs);
+          void localDocumentStore.savePreferences(verifiedUid, remotePrefs);
         }
       },
       (err) => {
@@ -499,7 +509,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
 
     const unsubDocs = subscribeUserDocuments(
-      user.uid,
+      verifiedUid,
       (docs) => {
         if (docs.length === 0 && !getIsOnline()) return;
         setDocuments((prev) => {
@@ -508,7 +518,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const localOnly = prev.filter((d) => !remoteIds.has(d.id));
           const merged = [...localOnly, ...docs];
           for (const d of merged) {
-            void localDocumentStore.saveDocument(user.uid, d);
+            void localDocumentStore.saveDocument(verifiedUid, d);
             if (d.extractedText) {
               void localDocumentStore.saveChunks(d.id, chunkDocumentText(d.id, d.extractedText));
             }
@@ -529,11 +539,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
 
     const unsubLogs = subscribeAiLogs(
-      user.uid,
+      verifiedUid,
       (logs) => {
         if (logs.length === 0 && !getIsOnline()) return;
         setAiLogs(logs);
-        void localDocumentStore.saveLogs(user.uid, logs);
+        void localDocumentStore.saveLogs(verifiedUid, logs);
       },
       (err) => {
         if (!isLikelyOfflineOrNetworkError(err)) {
@@ -543,11 +553,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
 
     const unsubComparisons = subscribeComparisons(
-      user.uid,
+      verifiedUid,
       (items) => {
         if (items.length === 0 && !getIsOnline()) return;
         setComparisons(items);
-        void localDocumentStore.saveComparisons(user.uid, items);
+        void localDocumentStore.saveComparisons(verifiedUid, items);
       },
       (err) => {
         if (!isLikelyOfflineOrNetworkError(err)) {
@@ -562,50 +572,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubLogs();
       unsubComparisons();
     };
-  }, [user]);
+  }, [verifiedUid]);
 
   // Subscribe to subcollections for the active document
   useEffect(() => {
-    if (!user || !user.emailVerified || !activeDocId) return;
+    if (!verifiedUid || !activeDocId) return;
 
     const unsubTasks = subscribeDocumentSubcollection<ActionTask>(
-      user.uid,
+      verifiedUid,
       activeDocId,
       'tasks',
       (items) => {
         if (items.length === 0 && !getIsOnline()) return;
         setAllTasksByDoc((prev) => ({ ...prev, [activeDocId]: items }));
-        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'tasks', items);
+        void localDocumentStore.saveSubcollection(verifiedUid, activeDocId, 'tasks', items);
       }
     );
     const unsubReqs = subscribeDocumentSubcollection<RequirementItem>(
-      user.uid,
+      verifiedUid,
       activeDocId,
       'requirements',
       (items) => {
         if (items.length === 0 && !getIsOnline()) return;
         setAllRequirementsByDoc((prev) => ({ ...prev, [activeDocId]: items }));
-        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'requirements', items);
+        void localDocumentStore.saveSubcollection(verifiedUid, activeDocId, 'requirements', items);
       }
     );
     const unsubDeadlines = subscribeDocumentSubcollection<DeadlineEvent>(
-      user.uid,
+      verifiedUid,
       activeDocId,
       'deadlines',
       (items) => {
         if (items.length === 0 && !getIsOnline()) return;
         setAllDeadlinesByDoc((prev) => ({ ...prev, [activeDocId]: items }));
-        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'deadlines', items);
+        void localDocumentStore.saveSubcollection(verifiedUid, activeDocId, 'deadlines', items);
       }
     );
     const unsubChats = subscribeDocumentSubcollection<ChatMessage>(
-      user.uid,
+      verifiedUid,
       activeDocId,
       'chats',
       (items) => {
         if (items.length === 0 && !getIsOnline()) return;
         setChatsByDoc((prev) => ({ ...prev, [activeDocId]: items }));
-        void localDocumentStore.saveSubcollection(user.uid, activeDocId, 'chats', items);
+        void localDocumentStore.saveSubcollection(verifiedUid, activeDocId, 'chats', items);
       }
     );
 
@@ -615,7 +625,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubDeadlines();
       unsubChats();
     };
-  }, [user, activeDocId]);
+  }, [verifiedUid, activeDocId]);
 
   const activeDoc = documents.find((d) => d.id === activeDocId) ?? null;
   const tasks = activeDocId ? allTasksByDoc[activeDocId] ?? [] : [];
@@ -703,7 +713,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const downloadOfflineModel = useCallback(
     async (preferredBackend: 'auto' | 'webgpu' | 'wasm' = 'auto') => {
       setAiStatus('INITIALIZING');
-      setAiStatusDetail('Downloading Qwen2.5-0.5B (Q4) into browser storage...');
+      setAiStatusDetail('Downloading SmolLM2-360M-Instruct (q4f16) into browser storage...');
       try {
         const next = await downloadAndVerifyOfflineModel(preferredBackend);
         if (next.verified && next.status === 'ready') {

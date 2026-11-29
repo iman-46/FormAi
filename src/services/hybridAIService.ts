@@ -6,8 +6,8 @@ import {
 import { getIsOnline } from '../platform/network';
 import { parseJsonFromModelText } from '../utils/jsonParser';
 import {
+  OFFLINE_MODEL_DTYPE,
   OFFLINE_MODEL_ID,
-  getOfflineModelState,
   runLocalActionPlan,
   runLocalDeadlines,
   runLocalDocumentQa,
@@ -52,9 +52,8 @@ function clampInput(text: string, maxChars: number): string {
 
 function shouldUseLocalTransformers(mode: HybridInferenceMode): boolean {
   const online = getIsOnline();
-  const localReady = getOfflineModelState().verified && getOfflineModelState().status === 'ready';
   if (!online) return true;
-  if (mode === 'only_on_device' && localReady) return true;
+  if (mode === 'only_on_device') return true;
   return false;
 }
 
@@ -70,7 +69,7 @@ function buildLocalMeta(
     inferenceSource: 'on_device',
     usedFallback: false,
     latencyMs,
-    modelId: `${OFFLINE_MODEL_ID} (q4 · ${backend.toUpperCase()})`,
+    modelId: `${OFFLINE_MODEL_ID} (${OFFLINE_MODEL_DTYPE} · ${backend.toUpperCase()})`,
     backend,
   };
 }
@@ -470,7 +469,7 @@ ${clipped}`;
 
 /**
  * Multi-turn Ask Your Document Q&A — uses Firebase AI Logic Gemini when online,
- * or Local RAG with Transformers.js Qwen2.5-0.5B-Instruct when offline / local mode selected.
+ * or Local RAG with Transformers.js SmolLM2-360M-Instruct when offline / local mode selected.
  */
 export async function askDocumentQuestion(params: {
   docId: string;
@@ -557,7 +556,7 @@ Rules:
     answer: parsed.answer?.trim() || res.text.trim(),
     citations: Array.isArray(parsed.citations) ? parsed.citations.slice(0, 8) : [],
     uncertain: Boolean(parsed.uncertain),
-    meta: buildMeta('chat', 'only_in_cloud', params.remoteConfig.cloudModelId, res),
+    meta: buildMeta('chat', mode, params.remoteConfig.cloudModelId, res),
   };
 }
 

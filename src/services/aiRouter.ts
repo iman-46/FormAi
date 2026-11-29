@@ -71,7 +71,7 @@ export function resolveAiEngineRoute(params: {
       };
     }
     throw new Error(
-      'You are offline and the Offline AI Model (Qwen2.5-0.5B) has not been downloaded yet. Connect to the internet and download it in Settings → Offline AI Model Manager.'
+      'You are offline and the Offline AI Model (SmolLM2-360M-Instruct, ~262 MB) has not been downloaded yet. Connect to the internet and download it in Settings → Offline AI Model Manager.'
     );
   }
 
@@ -99,7 +99,7 @@ export function resolveAiEngineRoute(params: {
       };
     }
     throw new Error(
-      'Local / On-Device AI mode is active, but the Offline AI Model (Qwen2.5-0.5B) has not been downloaded yet. Download it in Settings → Offline AI Model Manager, or turn off "Prefer Local AI when connected".'
+      'Offline / On-Device AI mode is active, but the Offline AI Model (SmolLM2-360M-Instruct) has not been downloaded yet. Download it in Settings → Offline AI Model Manager, or switch to Automatic / Hybrid or Online Mode.'
     );
   }
 

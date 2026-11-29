@@ -163,10 +163,10 @@ export default function SettingsPage() {
               }
               className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg input-luxe"
             >
-              <option value="prefer_on_device">Prefer On-Device (Auto Cloud Fallback)</option>
-              <option value="only_on_device">Only On-Device (Strict Local)</option>
-              <option value="prefer_in_cloud">Prefer In-Cloud</option>
-              <option value="only_in_cloud">Only In-Cloud</option>
+              <option value="prefer_on_device">Automatic / Hybrid Mode (On-Device + Cloud)</option>
+              <option value="only_on_device">Offline Mode (On-Device Only)</option>
+              <option value="prefer_in_cloud">Hybrid · Prefer Online Cloud Gemini</option>
+              <option value="only_in_cloud">Online Mode (Cloud Gemini Only)</option>
             </select>
           </div>
 

@@ -48,7 +48,6 @@ function createFirestoreInstance(): Firestore {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
-        experimentalAutoDetectLongPolling: true,
       },
       firestoreDatabaseId
     );
@@ -59,11 +58,17 @@ function createFirestoreInstance(): Firestore {
 
 export const db = createFirestoreInstance();
 
+let isNetworkDisabledByApp = false;
+
 export async function setFirestoreNetworkEnabled(online: boolean): Promise<void> {
   try {
     if (online) {
+      if (!isNetworkDisabledByApp) return;
+      isNetworkDisabledByApp = false;
       await enableNetwork(db);
     } else {
+      if (isNetworkDisabledByApp) return;
+      isNetworkDisabledByApp = true;
       await disableNetwork(db);
     }
   } catch {

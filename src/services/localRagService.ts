@@ -15,8 +15,22 @@ function normalizeToken(word: string): string {
   const lower = word.toLowerCase().replace(/^[^a-z0-9$%]+|[^a-z0-9$%]+$/g, '');
   if (lower.length > 4 && lower.endsWith('ing')) return lower.slice(0, -3);
   if (lower.length > 4 && lower.endsWith('ed')) return lower.slice(0, -2);
-  if (lower.length > 3 && lower.endsWith('es')) return lower.slice(0, -2);
-  if (lower.length > 3 && lower.endsWith('s')) return lower.slice(0, -1);
+  if (lower.length > 4 && lower.endsWith('ies')) return `${lower.slice(0, -3)}y`;
+  if (
+    lower.length > 4 &&
+    /(ches|shes|xes|zes|sses|oes)$/.test(lower)
+  ) {
+    return lower.slice(0, -2);
+  }
+  if (
+    lower.length > 3 &&
+    lower.endsWith('s') &&
+    !lower.endsWith('ss') &&
+    !lower.endsWith('us') &&
+    !lower.endsWith('is')
+  ) {
+    return lower.slice(0, -1);
+  }
   return lower;
 }
 
@@ -60,8 +74,8 @@ export function chunkDocumentText(
   extractedText: string,
   options: { targetChars?: number; overlapChars?: number } = {}
 ): DocumentChunk[] {
-  const targetChars = options.targetChars ?? 780;
-  const overlapChars = options.overlapChars ?? 140;
+  const targetChars = options.targetChars ?? 650;
+  const overlapChars = options.overlapChars ?? 100;
 
   if (!extractedText || !extractedText.trim()) {
     return [];
@@ -213,6 +227,37 @@ export function formatChunkCitation(chunk: DocumentChunk): string {
   return parts.join(' · ');
 }
 
+const QUERY_SYNONYM_GROUPS: string[][] = [
+  ['fee', 'cost', 'charge', 'payment', 'payable', 'paid', 'price', 'amount', 'rupee', 'inr', 'usd', 'waiver', 'gratis'],
+  ['deadline', 'due', 'last', 'date', 'expire', 'closing', 'cutoff', 'before', 'until'],
+  ['eligible', 'eligibility', 'qualify', 'qualification', 'criteria', 'requirement', 'minimum', 'age'],
+  ['document', 'certificate', 'proof', 'attachment', 'enclosure', 'copy', 'transcript', 'letter'],
+  ['penalty', 'late', 'reject', 'rejected', 'disqualify', 'disqualified', 'forfeit', 'fine'],
+];
+
+function expandQueryTokensWithSynonyms(tokens: string[]): {
+  primary: string[];
+  synonyms: string[];
+} {
+  const primarySet = new Set(tokens);
+  const synonymSet = new Set<string>();
+  for (const qt of primarySet) {
+    for (const group of QUERY_SYNONYM_GROUPS) {
+      if (group.includes(qt)) {
+        for (const candidate of group) {
+          if (!primarySet.has(candidate)) {
+            synonymSet.add(candidate);
+          }
+        }
+      }
+    }
+  }
+  return {
+    primary: Array.from(primarySet),
+    synonyms: Array.from(synonymSet),
+  };
+}
+
 /**
  * Retrieves the top-K most relevant document chunks for a question using local BM25 +
  * section-heading + exact phrase/number matching. Zero network calls.
@@ -225,13 +270,14 @@ export function retrieveRelevantChunks(
   if (chunks.length === 0) return [];
 
   const queryTokens = tokenizeForSearch(question);
+  const { primary, synonyms } = expandQueryTokensWithSynonyms(queryTokens);
   const queryLower = question.toLowerCase();
   const queryNumbers = question.match(/\$?\d[\d.,]*/g) || [];
 
   if (queryTokens.length === 0 && queryNumbers.length === 0) {
     return chunks.slice(0, topK).map((chunk) => ({
       chunk,
-      score: 1,
+      score: 0,
       citationLabel: formatChunkCitation(chunk),
     }));
   }
@@ -265,13 +311,22 @@ export function retrieveRelevantChunks(
     let score = 0;
     const dl = tokens.length || 1;
 
-    for (const qt of new Set(queryTokens)) {
+    for (const qt of primary) {
       const tf = tfMap.get(qt) || 0;
       if (tf === 0) continue;
       const df = docFreq.get(qt) || 0;
       const idf = Math.log(1 + (docCount - df + 0.5) / (df + 0.5));
       const normTf = (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * dl) / avgLen));
       score += idf * normTf;
+    }
+
+    for (const st of synonyms) {
+      const tf = tfMap.get(st) || 0;
+      if (tf === 0) continue;
+      const df = docFreq.get(st) || 0;
+      const idf = Math.log(1 + (docCount - df + 0.5) / (df + 0.5));
+      const normTf = (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * dl) / avgLen));
+      score += 0.35 * idf * normTf;
     }
 
     // Boost exact heading or number/date matches
@@ -318,12 +373,12 @@ export function retrieveRelevantChunks(
 }
 
 /**
- * Splits long documents into section-aware segments (~1,600 chars) for sequential
+ * Splits long documents into section-aware segments (~1,100 chars) for sequential
  * offline LLM simplification without overflowing local model context.
  */
 export function splitTextForSimplification(
   text: string,
-  maxSegmentChars = 1650
+  maxSegmentChars = 1100
 ): Array<{ index: number; heading: string; content: string }> {
   const cleaned = text.trim();
   if (!cleaned) return [];

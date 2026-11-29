@@ -9,7 +9,9 @@ import {
   type DeviceType,
 } from '@huggingface/transformers';
 
-const DEFAULT_MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
+const DEFAULT_MODEL_ID = 'HuggingFaceTB/SmolLM2-360M-Instruct';
+const DEFAULT_DTYPE = 'q4f16';
+const LEGACY_MODEL_IDS = ['onnx-community/Qwen2.5-0.5B-Instruct'];
 const CACHE_NAME = 'transformers-cache';
 const ORT_CACHE_NAME = 'formwise-ort-runtime';
 
@@ -47,6 +49,11 @@ function configureTransformersEnv() {
       wasm: ortUrls.wasm,
     };
     env.backends.onnx.wasm.proxy = false;
+    const hwThreads =
+      typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
+    env.backends.onnx.wasm.numThreads = self.crossOriginIsolated
+      ? Math.min(2, hwThreads)
+      : 1;
   }
 
   env.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -74,6 +81,32 @@ let activeModelId: string | null = null;
 let activeDtype: string | null = null;
 let activeBackend: 'webgpu' | 'wasm' | 'none' = 'none';
 let loadingPromise: Promise<{ backend: 'webgpu' | 'wasm' }> | null = null;
+let workerTaskQueue: Promise<void> = Promise.resolve();
+
+function enqueueWorkerTask<T>(task: () => Promise<T>): Promise<T> {
+  const next = workerTaskQueue.then(task, task);
+  workerTaskQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+function isMemoryOrGpuAllocationError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('array buffer') ||
+    msg.includes('buffer allocation') ||
+    msg.includes('failed to allocate') ||
+    msg.includes('out of memory') ||
+    msg.includes('oom') ||
+    msg.includes('webgpu') ||
+    msg.includes('gpudevice') ||
+    msg.includes('createbuffer') ||
+    msg.includes('allocation') ||
+    msg.includes("can't create a session")
+  );
+}
 
 async function detectCapabilities(): Promise<{
   webGpuAvailable: boolean;
@@ -116,6 +149,21 @@ async function ensureOrtAssetsCached(): Promise<void> {
   }
 }
 
+async function purgeLegacyModelCache(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    await Promise.all(
+      keys
+        .filter((req) => LEGACY_MODEL_IDS.some((legacyId) => req.url.includes(legacyId)))
+        .map((req) => cache.delete(req))
+    );
+  } catch {
+    // Non-fatal cache cleanup
+  }
+}
+
 async function inspectModelCache(modelId: string): Promise<{
   verified: boolean;
   cachedFilesCount: number;
@@ -144,8 +192,13 @@ async function inspectModelCache(modelId: string): Promise<{
         if (lenHeader && /^\d+$/.test(lenHeader)) {
           totalBytes += parseInt(lenHeader, 10);
         } else {
-          const buf = await match.clone().arrayBuffer();
-          totalBytes += buf.byteLength;
+          try {
+            // Read Blob metadata size without allocating a full JS ArrayBuffer copy
+            const blob = await match.clone().blob();
+            totalBytes += blob.size;
+          } catch {
+            // Skip size estimation if blob inspection is unavailable
+          }
         }
       }
     }
@@ -161,6 +214,20 @@ async function inspectModelCache(modelId: string): Promise<{
   }
 }
 
+async function disposeActiveGenerator(): Promise<void> {
+  if (activeGenerator) {
+    try {
+      await activeGenerator.dispose();
+    } catch {
+      // Ignore disposal errors when recovering from OOM
+    }
+    activeGenerator = null;
+  }
+  activeModelId = null;
+  activeDtype = null;
+  activeBackend = 'none';
+}
+
 async function loadPipeline(params: {
   requestId: string;
   modelId: string;
@@ -168,12 +235,16 @@ async function loadPipeline(params: {
   offlineOnly: boolean;
   preferredBackend?: 'auto' | 'webgpu' | 'wasm';
 }): Promise<{ backend: 'webgpu' | 'wasm' }> {
-  if (
+  const matchesExisting =
     activeGenerator &&
     activeModelId === params.modelId &&
     activeDtype === params.dtype &&
-    activeBackend !== 'none'
-  ) {
+    activeBackend !== 'none' &&
+    (!params.preferredBackend ||
+      params.preferredBackend === 'auto' ||
+      activeBackend === params.preferredBackend);
+
+  if (matchesExisting && activeBackend !== 'none') {
     return { backend: activeBackend };
   }
 
@@ -184,6 +255,7 @@ async function loadPipeline(params: {
   loadingPromise = (async () => {
     blockRemoteFetch = params.offlineOnly;
     if (!params.offlineOnly) {
+      await purgeLegacyModelCache();
       await ensureOrtAssetsCached();
     }
 
@@ -233,10 +305,7 @@ async function loadPipeline(params: {
     let lastErr: unknown = null;
     for (const device of candidateDevices) {
       try {
-        if (activeGenerator) {
-          await activeGenerator.dispose();
-          activeGenerator = null;
-        }
+        await disposeActiveGenerator();
 
         const createPipeline = pipeline as unknown as (
           task: 'text-generation',
@@ -247,6 +316,10 @@ async function loadPipeline(params: {
         const gen = await createPipeline('text-generation', params.modelId, {
           dtype: params.dtype,
           device: device as DeviceType,
+          session_options: {
+            enableCpuMemArena: false,
+            enableMemPattern: false,
+          },
           progress_callback: onProgress,
         });
 
@@ -257,12 +330,14 @@ async function loadPipeline(params: {
         return { backend: device };
       } catch (err) {
         lastErr = err;
+        await disposeActiveGenerator();
         if (device === 'webgpu' && candidateDevices.includes('wasm')) {
           self.postMessage({
             type: 'status_note',
             requestId: params.requestId,
             note: 'WebGPU initialization failed on this device; switching automatically to WASM CPU fallback.',
           });
+          await new Promise((r) => setTimeout(r, 40));
           continue;
         }
       }
@@ -292,6 +367,46 @@ function extractGeneratedText(output: unknown): string {
     }
   }
   return '';
+}
+
+async function runGenerationWithGenerator(params: {
+  generator: TextGenerationPipeline;
+  requestId: string;
+  messages: Message[];
+  maxNewTokens: number;
+  temperature: number;
+  offlineOnly: boolean;
+}): Promise<string> {
+  blockRemoteFetch = params.offlineOnly;
+  try {
+    let streamed = '';
+    const streamer = new TextStreamer(params.generator.tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (chunk: string) => {
+        streamed += chunk;
+        self.postMessage({
+          type: 'token',
+          requestId: params.requestId,
+          textDelta: chunk,
+          accumulatedText: streamed,
+        });
+      },
+    });
+
+    const result = await params.generator(params.messages, {
+      max_new_tokens: params.maxNewTokens,
+      do_sample: params.temperature > 0.05,
+      temperature: params.temperature > 0.05 ? params.temperature : undefined,
+      repetition_penalty: 1.08,
+      streamer,
+    });
+
+    const text = extractGeneratedText(result) || streamed.trim();
+    return text;
+  } finally {
+    blockRemoteFetch = false;
+  }
 }
 
 type WorkerIncoming =
@@ -338,85 +453,117 @@ self.addEventListener('message', async (event: MessageEvent<WorkerIncoming>) => 
     }
 
     if (msg.type === 'load_or_download') {
-      const dtype = msg.dtype || 'q4';
-      const { backend } = await loadPipeline({
-        requestId: msg.requestId,
-        modelId,
-        dtype,
-        offlineOnly: Boolean(msg.offlineOnly),
-        preferredBackend: msg.preferredBackend,
+      const result = await enqueueWorkerTask(async () => {
+        const dtype = msg.dtype || DEFAULT_DTYPE;
+        const { backend } = await loadPipeline({
+          requestId: msg.requestId,
+          modelId,
+          dtype,
+          offlineOnly: Boolean(msg.offlineOnly),
+          preferredBackend: msg.preferredBackend,
+        });
+        const cacheInfo = await inspectModelCache(modelId);
+        return { backend, ...cacheInfo };
       });
-      const cacheInfo = await inspectModelCache(modelId);
       self.postMessage({
         type: 'load_result',
         requestId: msg.requestId,
-        backend,
+        backend: result.backend,
         loadedInMemory: true,
-        ...cacheInfo,
+        verified: result.verified,
+        cachedFilesCount: result.cachedFilesCount,
+        totalBytes: result.totalBytes,
+        requiredUrls: result.requiredUrls,
       });
       return;
     }
 
     if (msg.type === 'generate') {
-      const started = performance.now();
-      const dtype = msg.dtype || 'q4';
-      const { backend } = await loadPipeline({
-        requestId: msg.requestId,
-        modelId,
-        dtype,
-        offlineOnly: msg.offlineOnly,
-        preferredBackend: msg.preferredBackend,
-      });
+      const output = await enqueueWorkerTask(async () => {
+        const started = performance.now();
+        const dtype = msg.dtype || DEFAULT_DTYPE;
+        const clampedMaxTokens = Math.max(32, Math.min(280, msg.maxNewTokens ?? 220));
+        const temperature = msg.temperature ?? 0.15;
 
-      if (!activeGenerator) {
-        throw new Error('Local model failed to load.');
-      }
+        let { backend } = await loadPipeline({
+          requestId: msg.requestId,
+          modelId,
+          dtype,
+          offlineOnly: msg.offlineOnly,
+          preferredBackend: msg.preferredBackend,
+        });
 
-      let streamed = '';
-      const streamer = new TextStreamer(activeGenerator.tokenizer, {
-        skip_prompt: true,
-        skip_special_tokens: true,
-        callback_function: (chunk: string) => {
-          streamed += chunk;
-          self.postMessage({
-            type: 'token',
+        if (!activeGenerator) {
+          throw new Error('Local model failed to load.');
+        }
+
+        let text = '';
+        try {
+          text = await runGenerationWithGenerator({
+            generator: activeGenerator,
             requestId: msg.requestId,
-            textDelta: chunk,
-            accumulatedText: streamed,
+            messages: msg.messages,
+            maxNewTokens: clampedMaxTokens,
+            temperature,
+            offlineOnly: msg.offlineOnly,
           });
-        },
-      });
+        } catch (genErr) {
+          if (backend === 'webgpu' && isMemoryOrGpuAllocationError(genErr)) {
+            self.postMessage({
+              type: 'status_note',
+              requestId: msg.requestId,
+              note: 'WebGPU memory allocation failed during generation; retrying automatically with WASM CPU fallback...',
+            });
+            await disposeActiveGenerator();
+            await new Promise((r) => setTimeout(r, 50));
 
-      const temperature = msg.temperature ?? 0.15;
-      const result = await activeGenerator(msg.messages, {
-        max_new_tokens: msg.maxNewTokens ?? 512,
-        do_sample: temperature > 0.05,
-        temperature: temperature > 0.05 ? temperature : undefined,
-        repetition_penalty: 1.08,
-        streamer,
-      });
+            const fallbackLoad = await loadPipeline({
+              requestId: msg.requestId,
+              modelId,
+              dtype,
+              offlineOnly: msg.offlineOnly,
+              preferredBackend: 'wasm',
+            });
+            backend = fallbackLoad.backend;
 
-      const text = extractGeneratedText(result) || streamed.trim();
-      const latencyMs = Math.round(performance.now() - started);
+            if (!activeGenerator) {
+              throw new Error('WASM fallback model failed to load.');
+            }
+
+            text = await runGenerationWithGenerator({
+              generator: activeGenerator,
+              requestId: msg.requestId,
+              messages: msg.messages,
+              maxNewTokens: clampedMaxTokens,
+              temperature,
+              offlineOnly: msg.offlineOnly,
+            });
+          } else {
+            if (isMemoryOrGpuAllocationError(genErr)) {
+              await disposeActiveGenerator();
+            }
+            throw genErr;
+          }
+        }
+
+        const latencyMs = Math.round(performance.now() - started);
+        return { text, backend, latencyMs };
+      });
 
       self.postMessage({
         type: 'generate_result',
         requestId: msg.requestId,
-        text,
-        backend,
-        latencyMs,
+        text: output.text,
+        backend: output.backend,
+        latencyMs: output.latencyMs,
       });
       return;
     }
 
     if (msg.type === 'dispose') {
-      if (activeGenerator) {
-        await activeGenerator.dispose();
-        activeGenerator = null;
-      }
-      activeModelId = null;
-      activeDtype = null;
-      activeBackend = 'none';
+      await enqueueWorkerTask(async () => {
+        await disposeActiveGenerator();
+      });
       self.postMessage({
         type: 'dispose_result',
         requestId: msg.requestId,

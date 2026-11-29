@@ -82,7 +82,7 @@ define(['./workbox-d667eb67'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "/FormAi/index.html",
-    "revision": "0.nkl62pokh4g"
+    "revision": "0.suh0opii4"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/FormAi/index.html"), {
@@ -93,6 +93,16 @@ define(['./workbox-d667eb67'], (function (workbox) { 'use strict';
   workbox.registerRoute(/^https:\/\/accounts\.google\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/(www\.google\.com|www\.gstatic\.com|www\.recaptcha\.net)\/recaptcha\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/recaptchaenterprise\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/(huggingface\.co|.*\.huggingface\.co|.*\.hf\.co|cdn\.jsdelivr\.net)\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/\/ort\/.*\.(wasm|mjs)(\?.*)?$/i, new workbox.CacheFirst({
+    "cacheName": "formwise-ort-runtime",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 8,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-stylesheets",
     plugins: [new workbox.ExpirationPlugin({
